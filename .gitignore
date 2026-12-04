@@ -1,0 +1,27 @@
+# --- Données biométriques : ne JAMAIS pousser sur GitHub ---
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# --- Modèles téléchargés (on les re-télécharge avec : python -m src.models) ---
+models/*.onnx
+models/*.part
+
+# --- Secrets ---
+secret.key
+*.key
+.env
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Éditeurs ---
+.vscode/
+.idea/
+.DS_Store
