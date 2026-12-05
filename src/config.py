@@ -46,7 +46,7 @@ MODEL_MIN_SIZE = {YUNET_FILE: 100_000, SFACE_FILE: 10_000_000}
 # Détection / prétraitement
 # --------------------------------------------------------------------------
 DETECTION_SCORE = 0.85       # confiance minimale du détecteur
-MIN_FACE_SIZE = 60           # taille minimale (pixels) d'un visage accepté
+MIN_FACE_SIZE = 40           # taille minimale (pixels) ; 60 perdait 2/10 visages à ~2 m (cf. docs/detection_resultats.md)
 DETECTION_MAX_SIDE = 960     # les grandes images sont réduites avant détection (vitesse)
 FACE_SIZE = 112              # taille du visage aligné (entrée du modèle SFace)
 FACE_MARGIN = 0.20           # marge autour de la boîte (recadrage sans landmarks)
