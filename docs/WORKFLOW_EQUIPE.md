@@ -32,22 +32,35 @@ python -m src.models
 python -m pytest                                    # tout doit être vert
 ```
 
-## 3. Photos (toutes, en parallèle)
+## 3. Photos et embeddings (toutes, en parallèle, chez soi)
+
+**Les photos restent sur son ordinateur : ni GitHub, ni Drive.** On ne partage que le fichier de vecteurs.
 
 ```bash
+git pull origin develop                        # même code pour tout le monde
 python -m src.data_collection.capture_webcam --name <prenom>
 python -m src.data_collection.check_quality --person <prenom> --move-bad
+python -m src.recognition.train --out data/embeddings/<prenom>.faceteam
 ```
-Déposer son dossier `data/raw/<prenom>/` sur le Drive privé de l'équipe.
-**Les photos ne passent jamais par GitHub.** Nassima collecte aussi 15 à 30 photos de
-personnes extérieures consentantes pour `data/raw/unknown/`.
+Déposer **uniquement** `data/embeddings/<prenom>.faceteam` sur le Drive privé de l'équipe.
+Ton dossier `data/raw/` ne doit contenir que ton propre dossier.
+Nassima fait pareil avec 15 à 30 photos de personnes extérieures consentantes, dans
+`data/raw/unknown/` : `train --out data/embeddings/unknown.faceteam`.
+
+Chiffrement (optionnel) : placer le `secret.key` partagé à la racine **avant** `train --encrypt`.
+Ne jamais laisser `train` créer sa propre clé.
+
+Si le détecteur, l'alignement ou le modèle changent, **toute l'équipe relance `train`**.
+
+Asma rassemble ensuite les fichiers dans `data/embeddings/` et lance
+`python -m src.recognition.merge` (crée `data/embeddings/db.faceteam`).
 
 ## 4. Une branche par personne
 
 | Qui | Branche | Mission (module) |
 |---|---|---|
-| **Hind** | `feature/detection` | Lancer `check_quality` sur les photos de toute l'équipe. Tester le détecteur (groupe, faible lumière, lunettes, angle). Ajuster `DETECTION_SCORE` et `MIN_FACE_SIZE` dans `config.py`. Noter dans `docs/` les réglages retenus. |
-| **Hafsa** | `feature/embeddings` | Lancer `train` sur le dataset complet. Tester l'ajout d'une copie miroir de chaque visage (augmentation) dans `train.py` et mesurer l'effet avec `evaluate`. |
+| **Hind** | `feature/detection` | Lancer `check_quality` sur ses propres photos et rassembler les résultats de l'équipe. Tester le détecteur (groupe, faible lumière, lunettes, angle). Ajuster `DETECTION_SCORE` et `MIN_FACE_SIZE` dans `config.py`. Noter dans `docs/` les réglages retenus. |
+| **Hafsa** | `feature/embeddings` | Lancer `merge` puis `evaluate` sur les fichiers du Drive. Tester l'ajout d'une copie miroir de chaque visage (augmentation) dans `train.py` et mesurer l'effet avec `evaluate` (si `train.py` change, toute l'équipe relance `train`). |
 | **Safae** | `feature/recognizer` | Régler `MATCH_THRESHOLD` et `TOP_K` avec les courbes de `evaluate`. Tester une règle « écart minimal entre la 1re et la 2e personne » dans `recognizer.py`. |
 | **Khadija** | `feature/antispoofing` | Calibrer `LIVENESS_MIN_MOTION` avec `--debug` : relever les scores d'un vrai visage et d'une photo sur téléphone. Tester `train --encrypt`. Rédiger la partie sécurité/éthique du rapport. |
 | **Nassima** | `feature/evaluation` | Lancer `evaluate`, enregistrer les figures dans `docs/figures/`. Tester des conditions difficiles (lumière, lunettes, angle) et les ajouter au rapport sous forme de tableau. |
@@ -104,14 +117,14 @@ Après chaque fusion : `python -m pytest`.
 Checklist à cocher avant de fusionner `develop` dans `main` :
 
 - [ ] `python -m pytest` : tout est vert
-- [ ] `python -m src.recognition.train` : 6 personnes, au moins 30 photos utilisables chacune
+- [ ] `python -m src.recognition.merge` : 6 personnes + `unknown`, au moins 30 photos utilisables chacune
 - [ ] `python -m src.evaluation.evaluate` : précision et FAR/FRR notés dans le rapport
 - [ ] `python -m src.ui.app` : chacune est reconnue par son prénom
 - [ ] Une personne extérieure devant la caméra : affichage « Inconnu »
 - [ ] Une photo sur téléphone devant la caméra : refusée (ou limite documentée)
 - [ ] Photo de groupe avec `predict_image` : les 6 noms corrects
 - [ ] `logs/attendance.csv` contient bien une ligne par personne reconnue
-- [ ] `git status` : aucune photo, aucun `secret.key`, aucun `.onnx` dans le dépôt
+- [ ] `git status` : aucune photo, aucun `.faceteam`, aucun `secret.key`, aucun `.onnx` dans le dépôt
 - [ ] Rapport complété : choix techniques, résultats, limites, éthique
 
 Puis Pull Request `develop` → `main`, relue par une autre personne.
@@ -120,7 +133,7 @@ Puis Pull Request `develop` → `main`, relue par une autre personne.
 
 | Semaine | Objectif |
 |---|---|
-| 1 | Dépôt, installation, photos de toute l'équipe, premier `train` |
+| 1 | Dépôt, installation, chacune ses photos et son fichier `.faceteam`, premier `merge` |
 | 2 | Missions par branche, premières mesures avec `evaluate` |
 | 3 | Fusion des branches, réglage du seuil, calibrage de l'anti-spoofing |
 | 4 | Test final, rapport, démo |
