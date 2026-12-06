@@ -22,7 +22,7 @@ class NoFaceOnBlankDetector(FakeDetector):
 class FakeEmbedder:
     def embed_batch(self, faces):
         rng = np.random.default_rng(len(faces))
-        vectors = rng.normal(size=(len(faces), 128)).astype(np.float32)
+        vectors = rng.normal(size=(len(faces), config.EMBEDDING_DIM)).astype(np.float32)
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
@@ -53,7 +53,7 @@ def test_build_store_splits_and_unknown(tmp_path):
         assert (store.splits[mask] == "train").sum() == 8
     unknown = store.names == config.UNKNOWN_FOLDER
     assert unknown.sum() == 3 and set(store.splits[unknown]) == {"test"}   # inconnus = test seulement
-    assert store.embeddings.shape == (23, 128)
+    assert store.embeddings.shape == (23, config.EMBEDDING_DIM)
     assert len(list_images(processed / "asma")) == 10                      # visages recadrés sauvegardés
 
 

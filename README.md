@@ -15,13 +15,14 @@ Webcam -> 1. Détection -> 2. Alignement -> 3. Anti-spoofing -> 4. Embedding -> 
 
 | Étape | Rôle | Pourquoi |
 |---|---|---|
-| 1. Détection (YuNet) | Trouve où sont les visages | On ne compare que le visage, pas le décor |
-| 2. Alignement | Redresse le visage avec les yeux, le nez, la bouche | Le modèle a appris sur des visages toujours placés pareil |
+| 1. Détection (MTCNN) | Trouve où sont les visages et leurs 5 points (yeux, nez, coins de la bouche) | On ne compare que le visage, pas le décor |
+| 2. Recadrage / alignement | Découpe le visage avec une marge et le ramène à 160x160 (`ALIGN_METHOD = "crop"`), ou le redresse avec ses 5 points (`"landmarks"`) | FaceNet a appris sur des visages recadrés de la même façon |
 | 3. Anti-spoofing | Vérifie que le visage « bouge comme un vrai » | Éviter qu'une photo devant la caméra soit acceptée |
-| 4. Embedding (SFace) | Transforme le visage en vecteur de 128 nombres | Deux photos de la même personne donnent des vecteurs proches |
+| 4. Embedding (FaceNet) | Transforme le visage en vecteur de 512 nombres | Deux photos de la même personne donnent des vecteurs proches |
 | 5. Reconnaissance | Compare aux vecteurs de la base, applique un seuil | Sous le seuil, on répond « Inconnu » |
 
-Les modèles viennent d'OpenCV (pas de PyTorch à installer) et se téléchargent seuls au premier lancement.
+Les modèles viennent de `facenet-pytorch` (MTCNN pour la détection, FaceNet pour les embeddings,
+sur CPU) ; les poids de FaceNet (~107 Mo) se téléchargent seuls au premier lancement.
 
 ## Notre méthode de travail : les photos restent chez chacune
 
@@ -49,11 +50,18 @@ git checkout develop
 python -m venv .venv
 # Windows :  .venv\Scripts\activate          Linux/Mac :  source .venv/bin/activate
 pip install -r requirements.txt
-python -m src.models          # télécharge les 2 modèles (~37 Mo)
+pip install facenet-pytorch==2.6.0 --no-deps
+python -m src.models          # vérifie l'installation et télécharge les poids FaceNet (~107 Mo)
 python -m pytest              # tous les tests doivent être verts
 ```
 
-Si l'installation d'OpenCV est trop lente : `pip install --default-timeout=120 --retries 10 -r requirements.txt`.
+*Pourquoi `--no-deps` :* `facenet-pytorch` 2.6 déclare des versions trop anciennes de torch, numpy et
+Pillow ; on l'installe donc sans ses dépendances, qui viennent de `requirements.txt`.
+
+Si l'installation est trop lente : `pip install --default-timeout=120 --retries 10 -r requirements.txt`.
+
+> **Changement de modèle :** les anciens fichiers `.faceteam` (SFace, 128 dimensions) ne sont plus
+> compatibles avec FaceNet (512 dimensions). Chacune doit relancer `train` et redéposer son fichier.
 
 ## Utilisation, dans l'ordre
 
@@ -148,8 +156,10 @@ faceteam/
 Chacune peut modifier l'intérieur de son module **tant que ces signatures restent identiques** :
 
 ```python
-FaceDetector().detect(image)            -> [(x, y, w, h), ...]
-FaceEmbedder().embed(face)              -> vecteur normalisé (128,)
+FaceDetector().detect(image_bgr)        -> [(x, y, w, h), ...]
+FaceDetector().detect_faces(image_bgr)  -> [Detection(box, confidence, landmarks (5, 2)), ...]
+FaceEmbedder().embed(face)              -> vecteur normalisé (512,)
+FaceEmbedder().embed_batch(faces)       -> matrice normalisée (n, 512)
 FaceRecognizer(...).identify(embedding) -> (nom ou "Inconnu", score)
 LivenessChecker().is_live(frame, box, landmarks) -> bool
 ```
@@ -181,7 +191,8 @@ LivenessChecker().is_live(frame, box, landmarks) -> bool
 
 | Problème | Solution |
 |---|---|
-| Téléchargement des modèles impossible | Télécharger les 2 fichiers à la main (les liens sont affichés par `python -m src.models`) et les placer dans `models/` |
+| `facenet-pytorch n'est pas installé` | `pip install facenet-pytorch==2.6.0 --no-deps` dans l'environnement virtuel |
+| Téléchargement des poids FaceNet impossible | Télécharger le fichier à la main (le lien et le dossier de destination sont affichés par `python -m src.models`) |
 | `Impossible d'ouvrir la caméra` | Ajouter `--camera 1` (ou 2) |
 | L'application est lente | `--skip 3` ou `--skip 4` |
 | Photos iPhone « illisibles » | Elles sont en HEIC : passer l'iPhone en « Le plus compatible » ou convertir en JPG |
