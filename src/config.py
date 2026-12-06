@@ -45,7 +45,7 @@ MTCNN_THRESHOLDS = (0.6, 0.7, 0.7)   # seuils des 3 étages de MTCNN (valeurs pa
 # Détection / prétraitement
 # --------------------------------------------------------------------------
 DETECTION_SCORE = 0.90       # confiance minimale du détecteur (probabilité MTCNN)
-MIN_FACE_SIZE = 60           # taille minimale (pixels) d'un visage accepté, appliquée après MTCNN
+MIN_FACE_SIZE = 40           # taille minimale (pixels), appliquée après MTCNN ; 60 perdait 2/10 visages à ~2 m (cf. docs/detection_resultats_mtcnn.md)
 DETECTION_MAX_SIDE = 960     # les grandes images sont réduites avant détection (vitesse)
 FACE_SIZE = 160              # taille du visage donné à FaceNet (160x160)
 FACE_MARGIN = 14             # marge (pixels dans l'image 160x160) ajoutée autour de la boîte, comme MTCNN
