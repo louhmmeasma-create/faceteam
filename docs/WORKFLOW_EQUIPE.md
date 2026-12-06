@@ -65,8 +65,8 @@ Asma rassemble ensuite les fichiers dans `data/embeddings/` et lance
 |---|---|---|
 | **Hind** | `feature/detection` | Lancer `check_quality` sur ses propres photos et rassembler les résultats de l'équipe. Tester le détecteur (groupe, faible lumière, lunettes, angle). Ajuster `DETECTION_SCORE` et `MIN_FACE_SIZE` dans `config.py`. Noter dans `docs/` les réglages retenus. |
 | **Hafsa** | `feature/embeddings` | Lancer `merge` puis `evaluate` sur les fichiers du Drive. Tester l'ajout d'une copie miroir de chaque visage (augmentation) dans `train.py` et mesurer l'effet avec `evaluate` (si `train.py` change, toute l'équipe relance `train`). |
-| **Safae** | `feature/recognizer` | Régler `MATCH_THRESHOLD` et `TOP_K` avec les courbes de `evaluate`. Tester une règle « écart minimal entre la 1re et la 2e personne » dans `recognizer.py`. |
-| **Khadija** | `feature/antispoofing` | Calibrer `LIVENESS_MIN_MOTION` avec `--debug` : relever les scores d'un vrai visage et d'une photo sur téléphone. Tester `train --encrypt`. Rédiger la partie sécurité/éthique du rapport. |
+| **Khadija** | `feature/recognizer` | Régler `MATCH_THRESHOLD` et `TOP_K` avec les courbes de `evaluate`. Tester une règle « écart minimal entre la 1re et la 2e personne » dans `recognizer.py`. |
+| **Safae** | `feature/antispoofing` | Calibrer `LIVENESS_MIN_MOTION` avec `--debug` : relever les scores d'un vrai visage et d'une photo sur téléphone. Tester `train --encrypt`. Rédiger la partie sécurité/éthique du rapport. |
 | **Nassima** | `feature/evaluation` | Lancer `evaluate`, enregistrer les figures dans `docs/figures/`. Tester des conditions difficiles (lumière, lunettes, angle) et les ajouter au rapport sous forme de tableau. |
 | **Asma** | `feature/integration` | Tester `app.py` avec la webcam, choisir `--skip`. Relire les Pull Requests, fusionner dans `develop`, préparer le merge final vers `main`. |
 
