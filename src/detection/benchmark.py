@@ -27,9 +27,10 @@ from src import config
 from src.detection.detector import FaceDetector
 from src.utils import list_images, read_image, write_image
 
-DEFAULT_SCORES = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
+DEFAULT_SCORES = [0.5, 0.7, 0.8, 0.85, 0.9, 0.95, 0.97, 0.99]   # MTCNN donne ~0.99 aux vrais visages
 DEFAULT_MIN_SIZES = [20, 30, 40, 60, 80, 100]
 FLOOR_SCORE = 0.3      # seuil plancher pour collecter toutes les détections
+# Remarque : MTCNN ne trouve pas les visages de moins de MTCNN_MIN_FACE_SIZE (20 px) dans config.py.
 GROUP_PREFIX = "groupe"
 
 
@@ -92,7 +93,7 @@ def markdown_table(title, header, rows):
 def build_report(results, scores, min_sizes, current_score, current_size):
     """results : {situation: images_faces}. Retourne le rapport en Markdown."""
     parts = [
-        "## Banc d'essai du détecteur (YuNet)\n",
+        "## Banc d'essai du détecteur (MTCNN)\n",
         f"Réglage actuel : `DETECTION_SCORE = {current_score}`, `MIN_FACE_SIZE = {current_size}`.\n",
         "Cellule = % de photos où le visage est détecté ; (+x %) = photos avec un visage "
         "en trop (faux visage probable) ; dossiers « groupe » = nombre moyen de visages.\n",
