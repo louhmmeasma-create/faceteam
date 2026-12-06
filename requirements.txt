@@ -3,3 +3,11 @@ numpy>=1.24
 matplotlib>=3.7
 cryptography>=42.0
 pytest>=8.0
+torch>=2.2
+torchvision>=0.17
+pillow>=10.0
+requests>=2.31
+tqdm>=4.66
+streamlit>=1.35
+# facenet-pytorch s'installe à part, sans ses dépendances (versions trop anciennes déclarées) :
+#   pip install facenet-pytorch==2.6.0 --no-deps

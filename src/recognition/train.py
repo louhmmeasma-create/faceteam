@@ -64,7 +64,7 @@ def build_store(raw_dir, detector, embedder, test_ratio=config.TEST_RATIO,
         if verbose:
             print(f"  {person:<10} {counters}")
 
-    embeddings = np.vstack(vectors) if vectors else np.zeros((0, 128), dtype=np.float32)
+    embeddings = np.vstack(vectors) if vectors else np.zeros((0, config.EMBEDDING_DIM), dtype=np.float32)
     return EmbeddingStore(names, embeddings, splits), stats
 
 
