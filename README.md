@@ -15,13 +15,29 @@ Webcam -> 1. Détection -> 2. Alignement -> 3. Anti-spoofing -> 4. Embedding -> 
 
 | Étape | Rôle | Pourquoi |
 |---|---|---|
-| 1. Détection (YuNet) | Trouve où sont les visages | On ne compare que le visage, pas le décor |
-| 2. Alignement | Redresse le visage avec les yeux, le nez, la bouche | Le modèle a appris sur des visages toujours placés pareil |
+| 1. Détection (MTCNN) | Trouve où sont les visages et leurs 5 points (yeux, nez, coins de la bouche) | On ne compare que le visage, pas le décor |
+| 2. Recadrage / alignement | Découpe le visage avec une marge et le ramène à 160x160 (`ALIGN_METHOD = "crop"`), ou le redresse avec ses 5 points (`"landmarks"`) | FaceNet a appris sur des visages recadrés de la même façon |
 | 3. Anti-spoofing | Vérifie que le visage « bouge comme un vrai » | Éviter qu'une photo devant la caméra soit acceptée |
-| 4. Embedding (SFace) | Transforme le visage en vecteur de 128 nombres | Deux photos de la même personne donnent des vecteurs proches |
+| 4. Embedding (FaceNet) | Transforme le visage en vecteur de 512 nombres | Deux photos de la même personne donnent des vecteurs proches |
 | 5. Reconnaissance | Compare aux vecteurs de la base, applique un seuil | Sous le seuil, on répond « Inconnu » |
 
-Les modèles viennent d'OpenCV (pas de PyTorch à installer) et se téléchargent seuls au premier lancement.
+Les modèles viennent de `facenet-pytorch` (MTCNN pour la détection, FaceNet pour les embeddings,
+sur CPU) ; les poids de FaceNet (~107 Mo) se téléchargent seuls au premier lancement.
+
+## Notre méthode de travail : les photos restent chez chacune
+
+**Les photos ne quittent jamais l'ordinateur de leur propriétaire.** Chacune transforme ses
+propres photos en un petit fichier de nombres (`<prenom>.faceteam`), et seul ce fichier est
+partagé sur le Drive privé. Une personne fusionne ensuite les 6 fichiers en une seule base.
+
+```
+Chez chacune :   photos  ->  check_quality  ->  train  ->  <prenom>.faceteam  ->  Drive privé
+Chez Asma :      6 fichiers .faceteam  ->  merge  ->  db.faceteam  ->  evaluate / application
+```
+
+*Pourquoi : c'est le principe de minimisation des données. Les photos de visages sont des
+données biométriques sensibles ; les vecteurs suffisent pour reconnaître, et ne permettent pas
+de reconstruire une photo.* Les vecteurs identifient quand même une personne : le Drive reste privé.
 
 ## Installation
 
@@ -30,50 +46,75 @@ Python 3.9 ou plus récent.
 ```bash
 git clone <url-du-depot>
 cd faceteam
+git checkout develop
 python -m venv .venv
 # Windows :  .venv\Scripts\activate          Linux/Mac :  source .venv/bin/activate
 pip install -r requirements.txt
-python -m src.models          # télécharge les 2 modèles (~37 Mo)
-python -m pytest              # doit afficher uniquement des tests verts
+pip install facenet-pytorch==2.6.0 --no-deps
+python -m src.models          # vérifie l'installation et télécharge les poids FaceNet (~107 Mo)
+python -m pytest              # tous les tests doivent être verts
 ```
+
+*Pourquoi `--no-deps` :* `facenet-pytorch` 2.6 déclare des versions trop anciennes de torch, numpy et
+Pillow ; on l'installe donc sans ses dépendances, qui viennent de `requirements.txt`.
+
+Si l'installation est trop lente : `pip install --default-timeout=120 --retries 10 -r requirements.txt`.
+
+> **Changement de modèle :** les anciens fichiers `.faceteam` (SFace, 128 dimensions) ne sont plus
+> compatibles avec FaceNet (512 dimensions). Chacune doit relancer `train` et redéposer son fichier.
 
 ## Utilisation, dans l'ordre
 
-**1. Chacune prend ses photos** (30 à 50, avec des angles, expressions et lumières variés)
+### A. Chacune, chez elle
+
+**1. Prendre 30 à 50 photos** de soi, seule dans l'image, avec des angles, expressions et lumières variés.
+Webcam du PC de préférence (c'est elle qu'on utilise en démo), complétée par quelques photos de téléphone en **JPG**
+(les photos iPhone en HEIC ne sont pas lues : Réglages → Appareil photo → Formats → « Le plus compatible »).
 ```bash
 python -m src.data_collection.capture_webcam --name asma
 ```
 Appuie sur ESPACE, suis les consignes à l'écran. Les photos vont dans `data/raw/asma/`.
+Ton dossier `data/raw/` ne doit contenir **que ton propre dossier**.
 
-**2. Contrôle qualité** (photos floues, sans visage, ou avec 2 personnes)
+**2. Contrôler la qualité** (photos floues, sans visage, ou avec 2 personnes)
 ```bash
-python -m src.data_collection.check_quality --person asma
-python -m src.data_collection.check_quality --move-bad     # écarte les mauvaises photos
+python -m src.data_collection.check_quality --person asma --move-bad
 ```
+Envoie à celle qui prépare le rapport le nombre de photos OK / rejetées. Vise au moins 30 photos OK.
 
-**3. Regrouper les photos de l'équipe**
-Chacune partage son dossier sur un **Drive privé** ; on place tous les dossiers dans `data/raw/` :
-```
-data/raw/
-├── asma/  hind/  hafsa/  safae/  khadija/  nassima/
-└── unknown/     # 15 à 30 photos de personnes extérieures, avec leur accord
-```
-*Pourquoi `unknown/` ? Sans personnes inconnues, on ne peut pas mesurer si le système rejette bien les étrangers.*
-
-**4. Construire la base d'embeddings**
+**3. Construire son fichier d'embeddings**
 ```bash
-python -m src.recognition.train
-python -m src.recognition.train --encrypt      # base chiffrée (crée secret.key)
+python -m src.recognition.train --out data/embeddings/asma.faceteam
 ```
-20 % des photos de chacune sont mises de côté pour le test.
+Le message « pas de dossier pour : hind, hafsa... » est normal : tu n'as que ton dossier.
+20 % de tes photos sont mises de côté pour le test.
+*Pour chiffrer le fichier :* place d'abord le `secret.key` partagé par l'équipe à la racine du projet,
+puis ajoute `--encrypt`. Ne laisse **jamais** `train --encrypt` créer ta propre clé : les fichiers
+ne pourraient plus être fusionnés.
 
-**5. Évaluer** (précision, matrice de confusion, FAR/FRR, seuil conseillé)
+**4. Déposer sur le Drive uniquement** `data/embeddings/<prenom>.faceteam`. Jamais les photos.
+
+**Nassima** fait pareil pour les personnes extérieures (15 à 30 photos, avec leur accord), dans
+`data/raw/unknown/` : `train --out data/embeddings/unknown.faceteam`.
+*Pourquoi `unknown` : sans inconnus, on ne peut pas mesurer si le système rejette bien les étrangers.*
+
+### B. Asma (intégration), une fois les 6 fichiers déposés
+
+**5. Fusionner** : télécharger tous les `.faceteam` du Drive dans `data/embeddings/`, puis
+```bash
+python -m src.recognition.merge
+python -m src.recognition.merge --encrypt      # base finale chiffrée (secret.key)
+```
+La fusion affiche le nombre de photos par personne, refuse un même prénom présent dans deux fichiers,
+et crée `data/embeddings/db.faceteam`.
+
+**6. Évaluer** (précision, matrice de confusion, FAR/FRR, seuil conseillé)
 ```bash
 python -m src.evaluation.evaluate
 ```
 Résultats dans `docs/figures/` (rapport texte + 2 graphiques à mettre dans le rapport).
 
-**6. Lancer l'application temps réel**
+**7. Lancer l'application temps réel** (chacune peut le faire avec le même `db.faceteam`)
 ```bash
 python -m src.ui.app                   # touche q pour quitter
 python -m src.ui.app --no-liveness     # sans anti-spoofing
@@ -82,11 +123,18 @@ python -m src.ui.predict_image photo.jpg    # sur une photo de groupe
 ```
 Le journal de présence est écrit dans `logs/attendance.csv` (une ligne par personne et par jour).
 
+## Règle importante : tout le monde utilise le même code
+
+Les vecteurs ne sont comparables que s'ils viennent **du même modèle et de la même version du code**.
+Avant de lancer `train`, fais `git pull origin develop`. Si quelqu'une modifie le détecteur, l'alignement
+ou le modèle, **toute l'équipe doit relancer `train`** et redéposer son fichier.
+Gardez aussi la même version d'OpenCV (fixée dans `requirements.txt`).
+
 ## Structure
 
 ```
 faceteam/
-├── data/                 # photos et base (ignoré par Git)
+├── data/                 # photos, visages recadrés, fichiers .faceteam (ignoré par Git)
 ├── models/               # modèles .onnx téléchargés (ignoré par Git)
 ├── logs/                 # journal de présence (ignoré par Git)
 ├── src/
@@ -94,12 +142,12 @@ faceteam/
 │   ├── pipeline.py       # assemble les modules
 │   ├── data_collection/  # capture_webcam.py, check_quality.py
 │   ├── detection/        # detector.py, preprocess.py
-│   ├── recognition/      # embedder.py, store.py, recognizer.py, train.py
+│   ├── recognition/      # embedder.py, store.py, recognizer.py, train.py, merge.py
 │   ├── antispoofing/     # liveness.py
 │   ├── ui/               # app.py, predict_image.py, attendance.py, drawing.py
 │   ├── evaluation/       # evaluate.py, plots.py
-│   └── security.py       # chiffrement de la base
-├── tests/                # 46 tests (pytest)
+│   └── security.py       # chiffrement des fichiers d'embeddings
+├── tests/                # tests automatiques (pytest)
 └── docs/                 # rapport, figures, workflow d'équipe
 ```
 
@@ -108,8 +156,10 @@ faceteam/
 Chacune peut modifier l'intérieur de son module **tant que ces signatures restent identiques** :
 
 ```python
-FaceDetector().detect(image)            -> [(x, y, w, h), ...]
-FaceEmbedder().embed(face)              -> vecteur normalisé (128,)
+FaceDetector().detect(image_bgr)        -> [(x, y, w, h), ...]
+FaceDetector().detect_faces(image_bgr)  -> [Detection(box, confidence, landmarks (5, 2)), ...]
+FaceEmbedder().embed(face)              -> vecteur normalisé (512,)
+FaceEmbedder().embed_batch(faces)       -> matrice normalisée (n, 512)
 FaceRecognizer(...).identify(embedding) -> (nom ou "Inconnu", score)
 LivenessChecker().is_live(frame, box, landmarks) -> bool
 ```
@@ -125,9 +175,10 @@ LivenessChecker().is_live(frame, box, landmarks) -> bool
 
 ## Sécurité et éthique
 
-- Photos et embeddings sont des **données biométriques** : dépôt privé, `data/` jamais poussé sur Git (déjà dans `.gitignore`).
+- Les photos sont des **données biométriques** : elles restent sur l'ordinateur de leur propriétaire, jamais sur GitHub ni sur le Drive (`data/` est dans `.gitignore`).
+- Les fichiers `.faceteam` (vecteurs) se partagent uniquement sur le Drive **privé** de l'équipe, de préférence chiffrés.
 - **Consentement** de chaque personne photographiée, y compris celles du dossier `unknown/`.
-- Base chiffrable (`--encrypt`) ; `secret.key` se partage en privé, jamais sur GitHub.
+- `secret.key` se partage en privé, jamais sur GitHub ni sur le Drive des fichiers.
 - Le journal ne contient que date, heure, nom et score : jamais d'image.
 - Biais connus à documenter : les modèles marchent moins bien en faible lumière, avec un fort angle, un masque ou certains types de peau.
 
@@ -140,9 +191,13 @@ LivenessChecker().is_live(frame, box, landmarks) -> bool
 
 | Problème | Solution |
 |---|---|
-| Téléchargement des modèles impossible | Télécharger les 2 fichiers à la main (les liens sont affichés par `python -m src.models`) et les placer dans `models/` |
+| `facenet-pytorch n'est pas installé` | `pip install facenet-pytorch==2.6.0 --no-deps` dans l'environnement virtuel |
+| Téléchargement des poids FaceNet impossible | Télécharger le fichier à la main (le lien et le dossier de destination sont affichés par `python -m src.models`) |
 | `Impossible d'ouvrir la caméra` | Ajouter `--camera 1` (ou 2) |
 | L'application est lente | `--skip 3` ou `--skip 4` |
+| Photos iPhone « illisibles » | Elles sont en HEIC : passer l'iPhone en « Le plus compatible » ou convertir en JPG |
 | Trop de « Inconnu » pour les membres | Plus de photos variées ; vérifier avec `evaluate` ; baisser `MATCH_THRESHOLD` |
 | Un membre est confondu avec un autre | Plus de photos de bonne qualité ; monter `MATCH_THRESHOLD` |
 | `La base est chiffrée` | Placer `secret.key` à la racine ou définir `FACETEAM_KEY` |
+| `apparaît dans deux fichiers` (merge) | Un même prénom est dans deux `.faceteam` : n'en garder qu'un |
+| `Dimensions d'embeddings différentes` (merge) | Fichiers créés avec un autre modèle : tout le monde relance `train` avec le même code |

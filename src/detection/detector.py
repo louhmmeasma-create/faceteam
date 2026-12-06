@@ -1,26 +1,31 @@
-"""Détection de visages avec YuNet (OpenCV).
+"""Détection de visages avec MTCNN (facenet-pytorch).
 
 Contrat d'équipe :
+    FaceDetector(score_threshold=..., min_face_size=..., max_side=...)
     FaceDetector().detect(image_bgr) -> list[(x, y, w, h)]
     FaceDetector().detect_faces(image_bgr) -> list[Detection]  (avec landmarks)
+
+L'image arrive en BGR (convention OpenCV) et est convertie en RGB pour MTCNN.
+MTCNN tourne avec une petite taille minimale interne (MTCNN_MIN_FACE_SIZE) ;
+le filtre `min_face_size` est appliqué ensuite, ce qui permet à
+`min_face_size=0` de garder vraiment tous les visages trouvés.
 """
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional, Tuple
 
 import cv2
 import numpy as np
 
-from src import config, models
+from src import config
 
 
 @dataclass
 class Detection:
     """Un visage détecté.
 
-    landmarks : tableau (5, 2) dans l'ordre
-        0 = œil à gauche de l'image, 1 = œil à droite de l'image, 2 = nez,
-        3 = coin de bouche à gauche de l'image, 4 = coin de bouche à droite.
+    landmarks : tableau (5, 2) dans l'ordre de MTCNN
+        0 = œil gauche, 1 = œil droit, 2 = nez, 3 = coin gauche de la bouche,
+        4 = coin droit de la bouche (gauche/droite vus sur l'image).
     """
     box: Tuple[int, int, int, int]            # x, y, w, h
     confidence: float
@@ -33,19 +38,19 @@ class FaceDetector:
         score_threshold=config.DETECTION_SCORE,
         min_face_size=config.MIN_FACE_SIZE,
         max_side=config.DETECTION_MAX_SIDE,
-        nms_threshold=0.3,
-        top_k=5000,
-        model_path=None,
+        mtcnn=None,
     ):
+        self.score_threshold = float(score_threshold)
         self.min_face_size = min_face_size
         self.max_side = max_side
-        path = Path(model_path) if model_path else models.ensure_model(config.YUNET_FILE)
-        self._detector = cv2.FaceDetectorYN.create(
-            str(path), "", (320, 320), score_threshold, nms_threshold, top_k
-        )
+        if mtcnn is None:
+            from src import models
+            mtcnn = models.load_mtcnn()
+        self._mtcnn = mtcnn
 
     def detect_faces(self, image_bgr):
-        """Retourne la liste des `Detection` (coordonnées dans l'image d'origine)."""
+        """Retourne la liste des `Detection` (coordonnées dans l'image d'origine),
+        du plus grand au plus petit visage."""
         height, width = image_bgr.shape[:2]
         scale = 1.0
         work = image_bgr
@@ -57,23 +62,28 @@ class FaceDetector:
                 interpolation=cv2.INTER_AREA,
             )
 
-        self._detector.setInputSize((work.shape[1], work.shape[0]))
-        _, faces = self._detector.detect(work)
-        if faces is None:
+        rgb = cv2.cvtColor(work, cv2.COLOR_BGR2RGB)
+        boxes, probs, points = self._mtcnn.detect(rgb, landmarks=True)
+        if boxes is None:
             return []
 
         detections = []
-        for row in faces:
-            x, y, w, h = (row[:4] / scale).tolist()
-            landmarks = (row[4:14].reshape(5, 2) / scale).astype(np.float32)
-            confidence = float(row[14])
+        for box, prob, landmarks in zip(boxes, probs, points):
+            if prob is None or float(prob) < self.score_threshold:
+                continue
+            x1, y1, x2, y2 = (np.asarray(box, dtype=np.float64) / scale).tolist()
 
             # Recadre la boîte dans l'image.
-            x1, y1 = max(0, int(round(x))), max(0, int(round(y)))
-            x2, y2 = min(width, int(round(x + w))), min(height, int(round(y + h)))
+            x1, y1 = max(0, int(round(x1))), max(0, int(round(y1)))
+            x2, y2 = min(width, int(round(x2))), min(height, int(round(y2)))
+            if x2 <= x1 or y2 <= y1:
+                continue
             if x2 - x1 < self.min_face_size or y2 - y1 < self.min_face_size:
                 continue
-            detections.append(Detection((x1, y1, x2 - x1, y2 - y1), confidence, landmarks))
+            marks = None
+            if landmarks is not None:
+                marks = (np.asarray(landmarks, dtype=np.float32).reshape(5, 2) / scale).astype(np.float32)
+            detections.append(Detection((x1, y1, x2 - x1, y2 - y1), float(prob), marks))
 
         detections.sort(key=lambda d: d.box[2] * d.box[3], reverse=True)
         return detections

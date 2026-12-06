@@ -31,32 +31,35 @@ UNKNOWN_FOLDER = "unknown"     # dossier des personnes extérieures (jeu de test
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 # --------------------------------------------------------------------------
-# Modèles (OpenCV Zoo) : téléchargés automatiquement au premier lancement
+# Modèles (facenet-pytorch) : MTCNN pour la détection, FaceNet pour les embeddings.
+# Les poids de FaceNet (~107 Mo) se téléchargent seuls au premier usage
+# (python -m src.models pour le faire à l'avance).
 # --------------------------------------------------------------------------
-YUNET_FILE = "face_detection_yunet_2023mar.onnx"     # détection
-SFACE_FILE = "face_recognition_sface_2021dec.onnx"   # embeddings (128 dimensions)
-MODEL_URLS = {
-    YUNET_FILE: "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/" + YUNET_FILE,
-    SFACE_FILE: "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/" + SFACE_FILE,
-}
-# Taille minimale attendue (octets) : détecte un téléchargement incomplet.
-MODEL_MIN_SIZE = {YUNET_FILE: 100_000, SFACE_FILE: 10_000_000}
+DEVICE = "cpu"                   # pas de carte graphique nécessaire
+FACENET_PRETRAINED = "vggface2"  # poids de InceptionResnetV1
+EMBEDDING_DIM = 512              # taille des vecteurs produits par FaceNet
+MTCNN_MIN_FACE_SIZE = 20         # taille minimale interne de MTCNN (le vrai filtre est MIN_FACE_SIZE)
+MTCNN_THRESHOLDS = (0.6, 0.7, 0.7)   # seuils des 3 étages de MTCNN (valeurs par défaut)
 
 # --------------------------------------------------------------------------
 # Détection / prétraitement
 # --------------------------------------------------------------------------
-DETECTION_SCORE = 0.85       # confiance minimale du détecteur
-MIN_FACE_SIZE = 40           # taille minimale (pixels) ; 60 perdait 2/10 visages à ~2 m (cf. docs/detection_resultats.md)
+DETECTION_SCORE = 0.90       # confiance minimale du détecteur (probabilité MTCNN)
+MIN_FACE_SIZE = 60           # taille minimale (pixels) d'un visage accepté, appliquée après MTCNN
 DETECTION_MAX_SIDE = 960     # les grandes images sont réduites avant détection (vitesse)
-FACE_SIZE = 112              # taille du visage aligné (entrée du modèle SFace)
-FACE_MARGIN = 0.20           # marge autour de la boîte (recadrage sans landmarks)
+FACE_SIZE = 160              # taille du visage donné à FaceNet (160x160)
+FACE_MARGIN = 14             # marge (pixels dans l'image 160x160) ajoutée autour de la boîte, comme MTCNN
+# Préparation du visage avant FaceNet :
+#   "crop"      : recadrage de la boîte avec marge (ce que FaceNet a vu à l'entraînement)
+#   "landmarks" : alignement par les 5 points (yeux, nez, coins de la bouche)
+ALIGN_METHOD = "crop"
 
 # --------------------------------------------------------------------------
 # Reconnaissance
 # --------------------------------------------------------------------------
-# Similarité cosinus minimale pour accepter une identité. Point de départ :
-# à régler avec `python -m src.evaluation.evaluate` (courbe FAR/FRR).
-MATCH_THRESHOLD = 0.40
+# Similarité cosinus minimale pour accepter une identité (distance cosinus = 1 - similarité).
+# Point de départ pour FaceNet : à affiner avec `python -m src.evaluation.evaluate`.
+MATCH_THRESHOLD = 0.50
 TOP_K = 1                    # nombre de meilleures photos moyennées par personne
 
 # --------------------------------------------------------------------------
