@@ -5,7 +5,7 @@ from src import config
 from src.detection.preprocess import (
     ARCFACE_TEMPLATE_112, align_face, crop_face, landmark_template, preprocess_face,
 )
-from src.utils import list_enroll_test, split_files
+from src.utils import list_enroll_test
 
 
 def random_image(h=480, w=640, seed=0):
@@ -73,21 +73,6 @@ def test_preprocess_falls_back_to_crop_without_landmarks():
 def test_unknown_method_is_rejected():
     with pytest.raises(ValueError):
         preprocess_face(random_image(), (0, 0, 50, 50), method="autre")
-
-
-def test_split_files_is_reproducible_and_disjoint():
-    files = [f"img_{i:03d}.jpg" for i in range(30)]
-    train1, test1 = split_files(files, 0.2, seed=42)
-    train2, test2 = split_files(files, 0.2, seed=42)
-    assert (train1, test1) == (train2, test2)
-    assert len(test1) == 6 and len(train1) == 24
-    assert not set(train1) & set(test1)
-
-
-@pytest.mark.parametrize("n", [0, 1, 4])
-def test_split_files_small_sets_go_to_train(n):
-    files = [f"img_{i}.jpg" for i in range(n)]
-    assert split_files(files) == (sorted(files), [])
 
 
 def test_list_enroll_test_reads_both_folders(tmp_path):

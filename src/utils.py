@@ -1,5 +1,4 @@
-"""Fonctions utilitaires partagées (lecture d'images, découpage train/test)."""
-import random
+"""Fonctions utilitaires partagées (lecture d'images, dossiers inscription/test)."""
 from pathlib import Path
 
 import cv2
@@ -69,18 +68,3 @@ def face_sharpness(image_bgr, box):
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     gray = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
-
-
-def split_files(files, test_ratio=config.TEST_RATIO, seed=config.SPLIT_SEED, min_for_test=5):
-    """Sépare une liste de fichiers en (train, test) de façon reproductible.
-
-    ANCIEN : sera supprimé quand train.py utilisera list_enroll_test.
-    Avec moins de `min_for_test` fichiers, tout part en entraînement (pas de test).
-    """
-    files = sorted(files)
-    if len(files) < min_for_test or test_ratio <= 0:
-        return files, []
-    shuffled = files[:]
-    random.Random(seed).shuffle(shuffled)
-    n_test = max(1, int(round(len(files) * test_ratio)))
-    return sorted(shuffled[n_test:]), sorted(shuffled[:n_test])

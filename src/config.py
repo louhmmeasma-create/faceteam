@@ -61,7 +61,6 @@ ALIGN_METHOD = "crop"
 # Similarité cosinus minimale pour accepter une identité (distance cosinus = 1 - similarité).
 # Point de départ pour FaceNet : à affiner avec `python -m src.evaluation.evaluate`.
 MATCH_THRESHOLD = 0.50
-TOP_K = 1                    # ANCIEN : à supprimer quand le recognizer utilisera l'embedding moyen
 
 # --------------------------------------------------------------------------
 # Inscription et test (photos séparées, cf. cahier des charges)
@@ -73,13 +72,6 @@ TEST_MIN, TEST_MAX = 5, 10       # nombre attendu de photos de test
 ENROLL_DEFAULT_COUNT = 25        # capture_webcam --mode inscription
 TEST_DEFAULT_COUNT = 10          # capture_webcam --mode test
 CAPTURE_INTERVAL_S = 1.5         # secondes entre deux photos
-
-# --------------------------------------------------------------------------
-# Ancien jeu de test (découpage aléatoire) : ANCIEN, à supprimer quand
-# train.py / utils.py n'utiliseront plus split_files
-# --------------------------------------------------------------------------
-TEST_RATIO = 0.20            # part des photos de chaque personne réservée au test
-SPLIT_SEED = 42              # même découpage pour toute l'équipe
 
 # --------------------------------------------------------------------------
 # Contrôle qualité des photos
