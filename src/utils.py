@@ -16,6 +16,19 @@ def list_images(folder):
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in config.IMAGE_EXTENSIONS)
 
 
+def list_enroll_test(person_dir):
+    """Retourne (photos_inscription, photos_test) d'un identifiant.
+
+    Attend data/raw/<ID>/inscription/ et data/raw/<ID>/test/ ; un dossier absent
+    donne une liste vide.
+    """
+    person_dir = Path(person_dir)
+    return (
+        list_images(person_dir / config.ENROLL_DIRNAME),
+        list_images(person_dir / config.TEST_DIRNAME),
+    )
+
+
 def read_image(path):
     """Lit une image en BGR. Retourne None si illisible.
 
@@ -61,6 +74,7 @@ def face_sharpness(image_bgr, box):
 def split_files(files, test_ratio=config.TEST_RATIO, seed=config.SPLIT_SEED, min_for_test=5):
     """Sépare une liste de fichiers en (train, test) de façon reproductible.
 
+    ANCIEN : sera supprimé quand train.py utilisera list_enroll_test.
     Avec moins de `min_for_test` fichiers, tout part en entraînement (pas de test).
     """
     files = sorted(files)

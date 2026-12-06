@@ -10,7 +10,8 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-RAW_DIR = DATA_DIR / "raw"                  # photos brutes : data/raw/<prenom>/*.jpg
+RAW_DIR = DATA_DIR / "raw"                  # photos brutes : data/raw/<ID>/inscription/ et data/raw/<ID>/test/
+IDENTITIES_CSV = DATA_DIR / "identites.csv" # identifiant,nom : fichier LOCAL, ignoré par Git
 PROCESSED_DIR = DATA_DIR / "processed"      # visages recadrés/alignés
 EMBEDDINGS_DIR = DATA_DIR / "embeddings"
 DB_PATH = EMBEDDINGS_DIR / "db.faceteam"    # base d'embeddings (éventuellement chiffrée)
@@ -23,9 +24,9 @@ SECRET_KEY_PATH = ROOT / "secret.key"       # clé de chiffrement (jamais sur Gi
 # --------------------------------------------------------------------------
 # Équipe
 # --------------------------------------------------------------------------
-# Les noms de dossiers dans data/raw/ doivent correspondre à ces prénoms
-# (en minuscules, sans accents).
-TEAM = ["asma", "hind", "hafsa", "safae", "khadija", "nassima"]
+# Identifiants anonymes. Les noms de dossiers dans data/raw/ doivent correspondre
+# à ces identifiants. Le lien identifiant -> nom est uniquement dans data/identites.csv.
+TEAM = ["ID_01", "ID_02", "ID_03", "ID_04", "ID_05", "ID_06"]
 UNKNOWN_LABEL = "Inconnu"      # étiquette affichée quand personne ne correspond
 UNKNOWN_FOLDER = "unknown"     # dossier des personnes extérieures (jeu de test négatif)
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -60,10 +61,22 @@ ALIGN_METHOD = "crop"
 # Similarité cosinus minimale pour accepter une identité (distance cosinus = 1 - similarité).
 # Point de départ pour FaceNet : à affiner avec `python -m src.evaluation.evaluate`.
 MATCH_THRESHOLD = 0.50
-TOP_K = 1                    # nombre de meilleures photos moyennées par personne
+TOP_K = 1                    # ANCIEN : à supprimer quand le recognizer utilisera l'embedding moyen
 
 # --------------------------------------------------------------------------
-# Jeu de test
+# Inscription et test (photos séparées, cf. cahier des charges)
+# --------------------------------------------------------------------------
+ENROLL_DIRNAME = "inscription"   # sous-dossier des photos d'inscription
+TEST_DIRNAME = "test"            # sous-dossier des photos de test (autre moment / autre salle)
+ENROLL_MIN, ENROLL_MAX = 20, 25  # nombre attendu de photos d'inscription
+TEST_MIN, TEST_MAX = 5, 10       # nombre attendu de photos de test
+ENROLL_DEFAULT_COUNT = 25        # capture_webcam --mode inscription
+TEST_DEFAULT_COUNT = 10          # capture_webcam --mode test
+CAPTURE_INTERVAL_S = 1.5         # secondes entre deux photos
+
+# --------------------------------------------------------------------------
+# Ancien jeu de test (découpage aléatoire) : ANCIEN, à supprimer quand
+# train.py / utils.py n'utiliseront plus split_files
 # --------------------------------------------------------------------------
 TEST_RATIO = 0.20            # part des photos de chaque personne réservée au test
 SPLIT_SEED = 42              # même découpage pour toute l'équipe

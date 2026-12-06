@@ -5,7 +5,7 @@ from src import config
 from src.detection.preprocess import (
     ARCFACE_TEMPLATE_112, align_face, crop_face, landmark_template, preprocess_face,
 )
-from src.utils import split_files
+from src.utils import list_enroll_test, split_files
 
 
 def random_image(h=480, w=640, seed=0):
@@ -88,3 +88,18 @@ def test_split_files_is_reproducible_and_disjoint():
 def test_split_files_small_sets_go_to_train(n):
     files = [f"img_{i}.jpg" for i in range(n)]
     assert split_files(files) == (sorted(files), [])
+
+
+def test_list_enroll_test_reads_both_folders(tmp_path):
+    person = tmp_path / "ID_01"
+    for sub, names in (("inscription", ["a.jpg", "b.jpg"]), ("test", ["c.jpg"])):
+        (person / sub).mkdir(parents=True)
+        for name in names:
+            (person / sub / name).write_bytes(b"x")
+    enroll, test = list_enroll_test(person)
+    assert [p.name for p in enroll] == ["a.jpg", "b.jpg"]
+    assert [p.name for p in test] == ["c.jpg"]
+
+
+def test_list_enroll_test_missing_folders(tmp_path):
+    assert list_enroll_test(tmp_path / "ID_99") == ([], [])
