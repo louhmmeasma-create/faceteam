@@ -29,7 +29,6 @@ def main():
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--db", type=Path, default=config.DB_PATH)
     parser.add_argument("--threshold", type=float, default=config.MATCH_THRESHOLD)
-    parser.add_argument("--top-k", type=int, default=config.TOP_K)
     parser.add_argument("--skip", type=int, default=2, help="analyse 1 image sur N (défaut 2)")
     parser.add_argument("--no-liveness", action="store_true")
     parser.add_argument("--no-log", action="store_true", help="n'écrit pas le journal de présence")
@@ -37,7 +36,7 @@ def main():
     args = parser.parse_args()
 
     store = EmbeddingStore.load_or_exit(args.db)
-    recognizer = FaceRecognizer.from_store(store, threshold=args.threshold, top_k=args.top_k)
+    recognizer = FaceRecognizer.from_store(store, threshold=args.threshold)
     print(f"Base chargée : {len(recognizer.names)} visages, personnes : {', '.join(store.people())}")
 
     liveness = None if args.no_liveness else LivenessChecker()

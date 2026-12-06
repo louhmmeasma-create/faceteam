@@ -20,9 +20,7 @@ from src.recognition.similarity import as_matrix, cosine_scores, l2_normalize
 
 
 class FaceRecognizer:
-    def __init__(self, names, embeddings, threshold=config.MATCH_THRESHOLD, top_k=None):
-        # top_k est ignoré : l'embedding moyen l'a remplacé. Le paramètre est gardé
-        # seulement pour ne pas casser evaluate.py et app.py ; à supprimer ensuite.
+    def __init__(self, names, embeddings, threshold=config.MATCH_THRESHOLD):
         self.names = np.asarray(names, dtype=str)
         matrix = as_matrix(embeddings)
         if len(matrix) != len(self.names):
