@@ -1,10 +1,11 @@
 """Outils de test : faux embeddings synthétiques (pas besoin des vrais modèles)."""
 import numpy as np
 
+from src import config
 from src.recognition.similarity import l2_normalize
 
 
-def make_people(names, per_person=12, dim=64, noise=0.15, seed=0):
+def make_people(names, per_person=12, dim=config.EMBEDDING_DIM, noise=0.15, seed=0):
     """Crée des "personnes" synthétiques : un centre aléatoire + du bruit autour.
 
     Retourne (names_list, embeddings) avec embeddings normalisés.

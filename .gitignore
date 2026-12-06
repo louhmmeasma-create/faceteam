@@ -3,10 +3,13 @@ data/*
 !data/.gitkeep
 logs/*
 !logs/.gitkeep
+*.faceteam
+identites.csv
 
-# --- Modèles téléchargés (on les re-télécharge avec : python -m src.models) ---
+# --- Anciens fichiers de modèles (les poids FaceNet sont dans le cache de PyTorch) ---
 models/*.onnx
 models/*.part
+models/*.pt
 
 # --- Secrets ---
 secret.key

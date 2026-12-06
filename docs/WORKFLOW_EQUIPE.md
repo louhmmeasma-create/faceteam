@@ -28,9 +28,13 @@ cd faceteam
 git checkout develop
 python -m venv .venv && .venv\Scripts\activate      # Linux/Mac : source .venv/bin/activate
 pip install -r requirements.txt
-python -m src.models
+pip install facenet-pytorch==2.6.0 --no-deps        # à part, sans ses dépendances
+python -m src.models                                # vérifie l'installation, télécharge FaceNet (~107 Mo)
 python -m pytest                                    # tout doit être vert
 ```
+
+> Les anciens fichiers `.faceteam` (SFace, 128 dimensions) ne sont plus compatibles avec FaceNet
+> (512 dimensions) : chacune doit relancer `train` et redéposer son fichier.
 
 ## 3. Photos et embeddings (toutes, en parallèle, chez soi)
 

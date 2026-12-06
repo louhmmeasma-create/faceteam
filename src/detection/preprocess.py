@@ -1,16 +1,28 @@
-"""Alignement et recadrage des visages.
+"""Préparation des visages avant FaceNet (recadrage ou alignement).
 
-Pourquoi aligner ? Le modèle d'embeddings a été entraîné sur des visages dont
-les yeux, le nez et la bouche sont toujours aux mêmes endroits. Si on lui donne
-un visage penché ou décentré, ses résultats se dégradent.
+FaceNet attend un visage de 160x160. Deux méthodes, au choix dans
+`config.ALIGN_METHOD` :
+
+- "crop" (défaut) : on découpe la boîte du visage avec une petite marge, puis on
+  la ramène à 160x160, exactement comme le fait MTCNN de facenet-pytorch.
+  C'est le type d'image que FaceNet a vu pendant son entraînement.
+- "landmarks" : on redresse le visage avec ses 5 points (yeux, nez, bouche) pour
+  qu'ils tombent toujours aux mêmes endroits.
+
+Les visages restent en BGR ici (convention OpenCV) ; la conversion en RGB et la
+normalisation sont faites par l'embedder.
 """
 import cv2
 import numpy as np
 
 from src import config
 
+CROP = "crop"
+LANDMARKS = "landmarks"
+METHODS = (CROP, LANDMARKS)
+
 # Positions de référence (œil gauche, œil droit, nez, bouche gauche, bouche droite)
-# dans une image 112x112 : même gabarit que celui du modèle SFace / ArcFace.
+# dans une image 112x112 (gabarit ArcFace), mises à l'échelle pour d'autres tailles.
 ARCFACE_TEMPLATE_112 = np.array(
     [
         [38.2946, 51.6963],
@@ -23,11 +35,15 @@ ARCFACE_TEMPLATE_112 = np.array(
 )
 
 
+def landmark_template(size=config.FACE_SIZE):
+    """Gabarit des 5 points pour une image size x size."""
+    return ARCFACE_TEMPLATE_112 * (size / 112.0)
+
+
 def align_face(image_bgr, landmarks, size=config.FACE_SIZE):
     """Aligne le visage à partir de ses 5 points (rotation + échelle + translation)."""
     source = np.asarray(landmarks, dtype=np.float32).reshape(5, 2)
-    target = ARCFACE_TEMPLATE_112 * (size / 112.0)
-    matrix, _ = cv2.estimateAffinePartial2D(source, target, method=cv2.LMEDS)
+    matrix, _ = cv2.estimateAffinePartial2D(source, landmark_template(size), method=cv2.LMEDS)
     if matrix is None:
         raise ValueError("Impossible d'estimer l'alignement du visage.")
     return cv2.warpAffine(
@@ -36,26 +52,36 @@ def align_face(image_bgr, landmarks, size=config.FACE_SIZE):
 
 
 def crop_face(image_bgr, box, margin=config.FACE_MARGIN, size=config.FACE_SIZE):
-    """Recadre un carré autour de la boîte (utilisé quand on n'a pas de landmarks)."""
-    x, y, w, h = box
-    side = max(w, h) * (1.0 + 2.0 * margin)
-    cx, cy = x + w / 2.0, y + h / 2.0
-    scale = size / side
+    """Découpe la boîte avec une marge, comme MTCNN, et la ramène à size x size.
+
+    `margin` est exprimée en pixels de l'image finale (même convention que
+    facenet-pytorch : avec margin=14 et size=160, la boîte occupe 146 pixels).
+    """
+    x, y, w, h = [float(v) for v in box]
+    w, h = max(w, 1.0), max(h, 1.0)
+    margin = float(margin)
+    extra_w = margin * w / max(size - margin, 1.0)
+    extra_h = margin * h / max(size - margin, 1.0)
+    left, top = x - extra_w / 2.0, y - extra_h / 2.0
+    scale_x, scale_y = size / (w + extra_w), size / (h + extra_h)
     matrix = np.array(
-        [[scale, 0.0, -(cx - side / 2.0) * scale], [0.0, scale, -(cy - side / 2.0) * scale]],
-        dtype=np.float32,
+        [[scale_x, 0.0, -left * scale_x], [0.0, scale_y, -top * scale_y]], dtype=np.float32
     )
     return cv2.warpAffine(
         image_bgr, matrix, (size, size), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
     )
 
 
-def preprocess_face(image_bgr, box, landmarks=None, size=config.FACE_SIZE):
+def preprocess_face(image_bgr, box, landmarks=None, size=config.FACE_SIZE, method=None):
     """Retourne le visage prêt pour l'embedder (BGR, size x size).
 
-    Alignement par landmarks si possible, sinon simple recadrage.
+    method : "crop" ou "landmarks" (par défaut : config.ALIGN_METHOD).
+    Avec "landmarks", on revient au recadrage si les points manquent.
     """
-    if landmarks is not None:
+    method = method or config.ALIGN_METHOD
+    if method not in METHODS:
+        raise ValueError(f"ALIGN_METHOD inconnue : {method!r} (choix : {', '.join(METHODS)}).")
+    if method == LANDMARKS and landmarks is not None:
         try:
             return align_face(image_bgr, landmarks, size)
         except ValueError:
