@@ -80,8 +80,10 @@ QUALITY_MIN_IMAGE_SIDE = 200
 QUALITY_MIN_SHARPNESS = 30.0     # variance du Laplacien du visage (flou en dessous)
 
 # --------------------------------------------------------------------------
-# Anti-spoofing (heuristique basique, à calibrer avec --debug)
+# Anti-spoofing : différence moyenne de pixels entre les 3 dernières images du visage
+# (à calibrer avec `python -m src.ui.app --debug` : la valeur m= est cette différence)
 # --------------------------------------------------------------------------
-LIVENESS_WINDOW = 20             # nombre d'images analysées
-LIVENESS_MIN_MOTION = 0.010      # mouvement non rigide minimal des points du visage
+LIVENESS_FRAMES = 3              # nombre d'images comparées (cahier des charges : 3)
+LIVENESS_MIN_DIFF = 5.0          # différence moyenne de pixels (0-255) minimale ; calibré le 06/12/2026 (cf. rapport)
+LIVENESS_PATCH_SIZE = 64         # côté (en pixels) de la zone du visage comparée
 LIVENESS_MIN_SHARPNESS = 20.0

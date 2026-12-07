@@ -56,7 +56,7 @@ def test_two_faces_one_known_one_unknown_without_liveness():
 def test_liveness_applies_to_largest_face_only_and_gates_attendance():
     names, vectors = make_people(["asma", "hind"], seed=3)
     recognizer = FaceRecognizer(names, vectors, threshold=0.5)
-    liveness = LivenessChecker(window=5)
+    liveness = LivenessChecker(frames=3)
     pipeline = FacePipeline(
         recognizer,
         detector=FakeDetector([detection(50, 50, 200), detection(400, 100, 120)]),
@@ -71,7 +71,7 @@ def test_liveness_applies_to_largest_face_only_and_gates_attendance():
 
 def test_no_face_returns_empty_and_resets_liveness():
     names, vectors = make_people(["asma"], seed=3)
-    liveness = LivenessChecker(window=5)
+    liveness = LivenessChecker(frames=3)
     liveness._history.append(np.zeros((5, 2)))
     pipeline = FacePipeline(FaceRecognizer(names, vectors), detector=FakeDetector([]),
                             embedder=FakeEmbedder([]), liveness=liveness)
