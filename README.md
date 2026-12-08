@@ -123,6 +123,20 @@ python -m src.ui.predict_image photo.jpg    # sur une photo de groupe
 ```
 Le journal de présence est écrit dans `logs/attendance.csv` (une ligne par personne et par jour).
 
+**8. Interface web de contrôle d'assiduité (Streamlit), pour la démonstration**
+```bash
+streamlit run src/ui/streamlit_app.py          # si "streamlit" n'est pas reconnu : python -m streamlit run src/ui/streamlit_app.py
+```
+Le navigateur s'ouvre sur la page de contrôle :
+1. **Démarrer le contrôle** : la webcam s'active ; chaque étudiant reconnu (et vivant) passe en « Présent » en direct.
+2. **Arrêter le contrôle**, puis corriger si besoin dans le tableau **Validation par l'enseignant**.
+3. **Télécharger le CSV** (`date, heure, identifiant, statut, score, source`) ou l'enregistrer dans `logs/sessions/`.
+
+Navigation en haut : contrôle en direct, analyse d'une photo de groupe, données et évaluation (précision, FAR/FRR, objectifs du
+cahier des charges, graphiques interactifs : survol pour lire les valeurs, clic sur la courbe pour changer le seuil, clic sur la
+matrice pour détailler les erreurs), aide. Le menu de gauche règle le seuil, l'anti-usurpation et la source vidéo (webcam ou fichier vidéo pour tester sans caméra).
+Aucune image n'est enregistrée : seuls l'identifiant, l'heure et le statut sont écrits.
+
 ## Règle importante : tout le monde utilise le même code
 
 Les vecteurs ne sont comparables que s'ils viennent **du même modèle et de la même version du code**.
@@ -144,7 +158,7 @@ faceteam/
 │   ├── detection/        # detector.py, preprocess.py
 │   ├── recognition/      # embedder.py, store.py, recognizer.py, train.py, merge.py
 │   ├── antispoofing/     # liveness.py
-│   ├── ui/               # app.py, predict_image.py, attendance.py, drawing.py
+│   ├── ui/               # app.py, predict_image.py, attendance.py, drawing.py + interface web : streamlit_app.py, web.py, session.py, live.py, dashboard.py
 │   ├── evaluation/       # evaluate.py, plots.py
 │   └── security.py       # chiffrement des fichiers d'embeddings
 ├── tests/                # tests automatiques (pytest)
