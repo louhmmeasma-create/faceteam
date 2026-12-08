@@ -15,12 +15,13 @@ Vocabulaire :
     EER = point où FAR = FRR
 """
 import argparse
+import time
 from pathlib import Path
 
 import numpy as np
 
 from src import config
-from src.evaluation.plots import plot_confusion_matrix, plot_far_frr
+from src.evaluation.plots import plot_confusion_matrix, plot_far_frr, plot_roc
 from src.recognition.recognizer import FaceRecognizer
 from src.recognition.store import EmbeddingStore
 
@@ -101,9 +102,12 @@ def evaluate(store, threshold=config.MATCH_THRESHOLD):
 
     true_labels, pred_labels = [], []
     genuine, impostor_unknown, impostor_members = [], [], []
+    durations = []   # temps de reconnaissance de chaque photo, en secondes
     for name, embedding in zip(test.names, test.embeddings):
         scores = recognizer.class_scores(embedding)
+        start = time.perf_counter()
         predicted, _ = recognizer.identify(embedding)
+        durations.append(time.perf_counter() - start)
         if name == config.UNKNOWN_FOLDER:
             true_labels.append(config.UNKNOWN_LABEL)
             impostor_unknown.append(max(scores.values()))
@@ -134,6 +138,7 @@ def evaluate(store, threshold=config.MATCH_THRESHOLD):
         "impostor_source": "photos du dossier unknown" if impostor_unknown
                            else "autres membres (pas de dossier unknown)",
         "threshold": float(threshold),
+        "mean_time_ms": float(np.mean(durations) * 1000) if durations else 0.0,
         "thresholds": thresholds, "far": far, "frr": frr,
         "eer": eer, "eer_threshold": eer_threshold, "safe_threshold": safe_threshold,
         "safe_threshold_frr": (float(frr[int(np.argmin(np.abs(thresholds - safe_threshold)))])
@@ -149,6 +154,7 @@ def format_report(result):
         f"Seuil de décision : {result['threshold']:.2f} (similarité cosinus avec l'embedding moyen)",
         f"Photos de test : {result['n_test']} (dont {result['n_unknown_test']} inconnus)",
         f"Précision globale : {result['accuracy']:.1%}",
+        f"Temps moyen de reconnaissance : {result['mean_time_ms']:.3f} ms par visage",
         "",
         f"{'Classe':<12}{'Précision':>10}{'Rappel':>9}{'F1':>8}{'Support':>9}",
     ]
@@ -195,6 +201,7 @@ def main():
     plot_confusion_matrix(result["confusion"], result["labels"], args.out_dir / "confusion_matrix.png")
     plot_far_frr(result["thresholds"], result["far"], result["frr"], args.out_dir / "far_frr.png",
                  eer_threshold=result["eer_threshold"], operating_threshold=args.threshold)
+    plot_roc(result["far"], result["frr"], args.out_dir / "roc.png")
     print(f"\nRapport et graphiques enregistrés dans : {args.out_dir}")
 
 
