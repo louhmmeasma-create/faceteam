@@ -8,6 +8,6 @@ torchvision>=0.17
 pillow>=10.0
 requests>=2.31
 tqdm>=4.66
-streamlit>=1.35
+streamlit>=1.52,<2
 # facenet-pytorch s'installe à part, sans ses dépendances (versions trop anciennes déclarées) :
 #   pip install facenet-pytorch==2.6.0 --no-deps

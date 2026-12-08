@@ -1,0 +1,13 @@
+# Réglages de l'interface Streamlit (lancée avec : streamlit run src/ui/streamlit_app.py)
+[theme]
+primaryColor = "#2563EB"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+runOnSave = false
+fileWatcherType = "none"
