@@ -86,4 +86,6 @@ QUALITY_MIN_SHARPNESS = 30.0     # variance du Laplacien du visage (flou en dess
 LIVENESS_FRAMES = 3              # nombre d'images comparées (cahier des charges : 3)
 LIVENESS_MIN_DIFF = 5.0          # différence moyenne de pixels (0-255) minimale ; calibré le 06/12/2026 (cf. rapport)
 LIVENESS_PATCH_SIZE = 64         # côté (en pixels) de la zone du visage comparée
+LIVENESS_MAX_SHIFT = 6          # decalage maximal (pixels) compense entre deux images : la boite du detecteur bouge
+LIVENESS_BLUR_KERNEL = 5         # taille (impaire) du flou leger qui efface le bruit de la webcam
 LIVENESS_MIN_SHARPNESS = 20.0

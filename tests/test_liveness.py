@@ -1,13 +1,22 @@
+import cv2
 import numpy as np
 
 from src import config
 from src.antispoofing.liveness import BLURRY, COLLECTING, LIVE, SPOOF, LivenessChecker
 
 BOX = (100, 100, 160, 160)
+JITTER_BOXES = [(100, 100, 160, 160), (103, 98, 160, 160), (97, 102, 160, 160)]   # la boîte du détecteur tremble
 
 
 def sharp_frame(seed=0):
     return np.random.default_rng(seed).integers(0, 255, size=(480, 640, 3), dtype=np.uint8)
+
+
+def smooth_frame(seed=0):
+    """Image lisse (comme un visage) : un décalage de quelques pixels change peu ses détails."""
+    noise = np.random.default_rng(seed).integers(0, 255, size=(480, 640), dtype=np.uint8)
+    gray = cv2.normalize(cv2.GaussianBlur(noise, (0, 0), 4), None, 0, 255, cv2.NORM_MINMAX)
+    return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
 
 
 def test_config_follows_specification():
@@ -80,3 +89,36 @@ def test_is_live_contract_returns_bool():
     outcomes = [checker.is_live(sharp_frame(seed), BOX, None) for seed in range(3)]
     assert outcomes[:2] == [False, False]
     assert isinstance(outcomes[2], bool)
+
+
+def test_config_has_shift_and_blur_settings():
+    assert config.LIVENESS_MAX_SHIFT >= 0
+    assert config.LIVENESS_BLUR_KERNEL >= 1
+
+
+def test_still_photo_with_jittering_box_is_spoof():
+    checker = LivenessChecker(frames=3, min_sharpness=0.0)
+    photo = smooth_frame()                                   # photo posée, mais la boîte du détecteur tremble
+    result = [checker.check(photo, box) for box in JITTER_BOXES][-1]
+    assert result.status == SPOOF
+    assert result.motion < config.LIVENESS_MIN_DIFF
+
+
+def test_shift_compensation_is_what_blocks_the_photo():
+    photo = smooth_frame()
+    without = LivenessChecker(frames=3, min_sharpness=0.0, max_shift=0)
+    result = [without.check(photo, box) for box in JITTER_BOXES][-1]
+    assert result.status == LIVE                             # sans compensation, la photo passerait
+
+
+def test_blink_is_still_live_with_jittering_box():
+    checker = LivenessChecker(frames=3, min_sharpness=0.0)
+    photo = smooth_frame()
+    frames = []
+    for k in range(3):
+        frame = photo.copy()
+        if k % 2 == 1:
+            frame[140:170, 120:200] = 0                      # zone sombre : une paupière qui se ferme
+        frames.append(frame)
+    result = [checker.check(f, box) for f, box in zip(frames, JITTER_BOXES)][-1]
+    assert result.status == LIVE                             # un vrai changement n'est pas effacé par la compensation
