@@ -9,7 +9,7 @@ calcule la différence moyenne de pixels entre images successives.
 
 La boîte du détecteur bouge de quelques pixels d'une image à l'autre, même sur
 une photo immobile. Pour ne pas prendre ce décalage pour de la vie, on compare
-deux images après avoir compensé le meilleur décalage (+/- MAX_SHIFT pixels) :
+deux images après avoir compensé le meilleur décalage (+/- LIVENESS_MAX_SHIFT pixels) :
 
     - différence sous le seuil  -> seul un décalage rigide : photo posée -> SPOOF
     - différence au-dessus      -> le visage change vraiment (clignement,
@@ -34,9 +34,6 @@ LIVE = "live"
 SPOOF = "spoof"
 BLURRY = "blurry"
 
-MAX_SHIFT = 6               # décalage maximal compensé (pixels) entre deux images
-BLUR_KERNEL = (5, 5)        # flou léger : efface le bruit de la webcam
-
 
 @dataclass(frozen=True)
 class LivenessResult:
@@ -52,12 +49,13 @@ class LivenessResult:
 class LivenessChecker:
     def __init__(self, frames=config.LIVENESS_FRAMES, min_diff=config.LIVENESS_MIN_DIFF,
                  patch_size=config.LIVENESS_PATCH_SIZE, min_sharpness=config.LIVENESS_MIN_SHARPNESS,
-                 max_shift=MAX_SHIFT):
+                 max_shift=config.LIVENESS_MAX_SHIFT, blur_kernel=config.LIVENESS_BLUR_KERNEL):
         self.frames = max(2, int(frames))
         self.min_diff = float(min_diff)
         self.patch_size = int(patch_size)
         self.min_sharpness = float(min_sharpness)
         self.max_shift = max(0, int(max_shift))
+        self.blur_kernel = max(1, int(blur_kernel)) | 1   # impair
         self._history = deque(maxlen=self.frames)
         self._last_center = None
 
@@ -84,7 +82,8 @@ class LivenessChecker:
         gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
         side = self.patch_size + 2 * self.max_shift
         gray = cv2.resize(gray, (side, side), interpolation=cv2.INTER_AREA)
-        gray = cv2.GaussianBlur(gray, BLUR_KERNEL, 0)
+        if self.blur_kernel > 1:
+            gray = cv2.GaussianBlur(gray, (self.blur_kernel, self.blur_kernel), 0)
         return gray.astype(np.float32)
 
     def _aligned_diff(self, previous, current):
