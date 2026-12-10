@@ -77,22 +77,30 @@ Aucun faux visage n'a été détecté, quel que soit le réglage testé.
 
 ## 5. Contrôle qualité des photos
 
-Résultats de `python -m src.data_collection.check_quality`. Chacune lance le contrôle sur ses propres
-photos (les photos ne sont pas partagées). À compléter avec le nouveau protocole (photos
-d'inscription et de test séparées).
+Résultats de `python -m src.data_collection.check_quality --person <ID>`, avec le protocole du cahier
+des charges : 25 photos d'inscription et 10 photos de test, prises lors d'une **séance séparée** (autre
+jour ou autre pièce). Chacune lance le contrôle sur ses propres photos : les photos ne sont jamais
+partagées, seuls les fichiers d'embeddings `.faceteam` le sont (Drive privé). Les membres sont
+désignés par leur identifiant (anonymisation).
 
-| Membre | Photos | Valides | Rejetées | Raisons des rejets |
+| Identifiant | Inscription valides | Test valides | Rejetées | Fichier `.faceteam` déposé |
 |---|---|---|---|---|
-| Hind | 50 | 50 | 0 | - |
-| Asma | | | | |
-| Hafsa | | | | |
-| Safae | | | | |
-| Khadija | | | | |
-| Nassima | | | | |
-| unknown | | | | |
+| ID_01 | 25/25 | 10/10 | 0 | oui |
+| ID_02 | 25/25 | 10/10 | 0 | oui |
+| ID_03 | 25/25 | 10/10 | 0 | oui |
+| ID_04 | 25/25 | 10/10 | 0 | oui |
+| ID_05 | 25/25 | 10/10 | 0 | oui |
+| ID_06 | 25/25 | 10/10 | 0 | oui |
+| **Total** | **150/150** | **60/60** | **0** | **6/6** |
+| unknown (4 personnes extérieures) | - | 40/40 | 0 | oui |
 
-Première série de Hind (ancien protocole, détecteur YuNet) : 50/50 photos valides, et 50/50 utilisées
-par `train`.
+**Bilan :** 210 photos sur 210 sont valides pour l'équipe, et 40 sur 40 pour les personnes extérieures (un seul visage net, détecté par MTCNN), sans aucune photo à
+refaire. Le protocole de prise de vue (distance de 50 cm à 1 m, lumière de face, consignes à l'écran)
+suffit donc à obtenir des données exploitables du premier coup.
+
+**Remarque :** un taux de 100 % montre que les photos sont de bonne qualité, mais aussi que les
+critères du contrôle (un seul visage, netteté minimale, taille minimale) sont peu exigeants. La vraie
+difficulté est mesurée ensuite par l'évaluation, sur les photos de test prises dans d'autres conditions.
 
 ## 6. Limites des tests
 
