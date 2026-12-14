@@ -1,0 +1,28 @@
+=== Évaluation FaceTeam ===
+Seuil de décision : 0.67 (similarité cosinus avec l'embedding moyen)
+Photos de test : 100 (dont 40 inconnus)
+Précision globale : 98.0%
+Temps moyen de reconnaissance : 0.095 ms par visage
+
+Classe       Précision   Rappel      F1  Support
+ID_01             1.00     1.00    1.00       10
+ID_02             1.00     1.00    1.00       10
+ID_03             1.00     0.90    0.95       10
+ID_04             1.00     0.90    0.95       10
+ID_05             1.00     1.00    1.00       10
+ID_06             1.00     1.00    1.00       10
+Inconnu           0.95     1.00    0.98       40
+
+Matrice de confusion (lignes = réel, colonnes = prédit)
+                ID_01    ID_02    ID_03    ID_04    ID_05    ID_06  Inconnu
+ID_01              10        0        0        0        0        0        0
+ID_02               0       10        0        0        0        0        0
+ID_03               0        0        9        0        0        0        1
+ID_04               0        0        0        9        0        0        1
+ID_05               0        0        0        0       10        0        0
+ID_06               0        0        0        0        0       10        0
+Inconnu             0        0        0        0        0        0       40
+
+Scores d'imposteurs calculés à partir de : photos du dossier unknown
+EER ≈ 4.2% au seuil 0.66
+Seuil minimal pour FAR <= 1 % : 0.67 (FRR correspondant : 3.3%)

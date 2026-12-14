@@ -82,3 +82,17 @@ def test_evaluate_requires_a_test_split():
     store = EmbeddingStore(names, vectors, ["train"] * 4)
     with pytest.raises(ValueError):
         evaluate(store)
+
+
+def test_mean_time_is_measured():
+    result = evaluate(build_store(True), threshold=0.5)
+    assert result["mean_time_ms"] >= 0
+    assert "Temps moyen" in format_report(result)
+
+
+def test_plot_roc_creates_image(tmp_path):
+    from src.evaluation.plots import plot_roc
+    far = np.array([1.0, 0.5, 0.0])
+    frr = np.array([0.0, 0.2, 1.0])
+    plot_roc(far, frr, tmp_path / "roc.png")
+    assert (tmp_path / "roc.png").exists()

@@ -55,3 +55,22 @@ def plot_far_frr(thresholds, far, frr, path, eer_threshold=None, operating_thres
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def plot_roc(far, frr, path):
+    """Courbe ROC : membres bien acceptés (1 - FRR) en fonction des inconnus acceptés (FAR)."""
+    plt = _pyplot()
+    far = np.asarray(far) * 100
+    tar = (1 - np.asarray(frr)) * 100
+    fig, ax = plt.subplots(figsize=(5, 5))
+    ax.plot(far, tar, label="notre système")
+    ax.plot([0, 100], [0, 100], color="gray", linestyle="--", label="au hasard")
+    ax.set_xlabel("FAR : inconnus acceptés (%)")
+    ax.set_ylabel("Membres bien reconnus (%) = 100 - FRR")
+    ax.set_title("Courbe ROC")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
