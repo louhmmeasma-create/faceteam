@@ -4,6 +4,9 @@ Ces fonctions ne modifient ni `evaluate.py` ni le reste du projet : elles repren
 logique (mêmes jeux « inscription » et « test », même reconnaisseur) pour exposer les scores
 bruts, nécessaires aux histogrammes de distribution.
 """
+import csv
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -96,3 +99,21 @@ def selected_pair(event, name, field_a, field_b):
         if isinstance(item, dict) and field_a in item and field_b in item:
             return item[field_a], item[field_b]
     return None
+
+
+# ----------------------------------------------------------------------------- noms des étudiantes
+def save_identities(path, mapping):
+    """Écrit data/identites.csv (identifiant,nom) à partir de {identifiant: nom}. Les noms vides sont ignorés.
+
+    Le fichier est local et ignoré par Git ; il est écrit en UTF-8 avec BOM pour s'ouvrir bien dans Excel.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["identifiant", "nom"])
+        for identifier, name in mapping.items():
+            name = str(name or "").strip()
+            if str(identifier).strip() and name:
+                writer.writerow([str(identifier).strip().upper(), name])
+    return path

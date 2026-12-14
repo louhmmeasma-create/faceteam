@@ -48,9 +48,10 @@ def test_live_page_renders_with_kpis_roster_and_start_button(db):
     at = _run()
     assert not at.exception
     html = " ".join(m.value for m in at.markdown)
-    assert "ARRÊTÉ" in html and "sur 3 attendus" in html and "ID_01" in html
+    assert "ARRÊTÉ" in html and "sur 3 attendus" in html
+    assert "Hafsa" in html and "ID_01" not in html          # les noms remplacent les identifiants
     assert at.button(key="btn_start").label.strip().endswith("Démarrer le contrôle")
-    assert any("Validation par l" in m.value for m in at.markdown)
+    assert not any("Validation par l" in m.value for m in at.markdown)
 
 
 def test_teacher_decision_changes_the_session(db):
@@ -96,19 +97,18 @@ def test_spoof_attempt_is_blocked_and_counted(db, monkeypatch):
     monkeypatch.setattr(web, "load_models", lambda: (FakeDetector([detection(50, 50, 200)]),
                                                      FakeEmbedder([vectors[0]])))
     at = _run()
-    at.sidebar.slider(key="skip").set_value(1)
     at.button(key="btn_start").click().run()
     session = at.session_state["session"]
     assert session.present() == []                        # image fixe : refusée par l'anti-usurpation
     assert session.spoof_count >= 1
 
 
-def test_data_page_shows_objectives_and_interactive_charts(db):
+def test_data_page_shows_objectives_and_two_charts(db):
     at = _run("data")
     assert not at.exception
     html = " ".join(m.value for m in at.markdown)
     assert "Précision globale" in html and "Objectif" in html.replace("objectif", "Objectif")
-    assert len(at.tabs) == 4
+    assert len(at.tabs) == 0                                  # page allégée : deux graphiques, pas d'onglets
     assert not any("\U0001F300" <= ch <= "\U0001FAFF" for ch in html)       # aucun emoji
 
 
@@ -120,18 +120,41 @@ def test_clicking_a_curve_sets_the_threshold(db):
     assert at.sidebar.slider(key="threshold").value == pytest.approx(0.62)
 
 
-def test_help_page_renders_without_database(tmp_path, monkeypatch):
-    monkeypatch.setenv(web.ENV_DB, str(tmp_path / "absent.faceteam"))
-    at = _run("help")
+def test_sidebar_is_simple_and_has_no_video_file_option(db):
+    at = _run("direct")
     assert not at.exception
-    assert any("Faire un contrôle" in m.value for m in at.markdown)
+    labels = [e.label for e in at.sidebar.expander]
+    assert any("Reconnaissance" in x for x in labels)
+    assert not any("Séance et base" in x or "Source vidéo" in x or "Noms des étudiantes" in x for x in labels)
 
 
-def test_new_session_resets_attendance(db):
-    at = _run()
-    at.session_state["session"].set_decision("ID_01", "Valider présent")
-    at.run()
-    assert at.session_state["session"].present() == ["ID_01"]
-    at.button(key="btn_reset").click().run()
+def test_team_names_are_fixed():
+    assert web.TEAM_NAMES == {"ID_01": "Hafsa", "ID_02": "Asma", "ID_03": "Safae",
+                              "ID_04": "Nassima", "ID_05": "Hind", "ID_06": "Khadija"}
+    assert web.team_identities()["ID_04"] == "Nassima"
+
+
+def test_stopped_session_offers_csv_export_without_a_table(db):
+    at = _run("direct")
     assert not at.exception
-    assert at.session_state["session"].present() == []
+    assert not at.dataframe                                    # export CSV direct, sans tableau
+
+
+def test_header_shows_page_title_and_session(db):
+    at = _run("data")
+    html = " ".join(m.value for m in at.markdown)
+    assert "Visualisez et analysez les statistiques de présence." in html
+    assert any("FaceTeam" in m.value for m in at.sidebar.markdown)         # logo + nom dans la barre latérale
+
+
+def test_changing_an_option_shows_a_toast(db):
+    at = _run("direct")
+    assert not at.toast                                                   # rien à la première ouverture
+    at.sidebar.slider(key="threshold").set_value(0.65).run()
+    assert not at.exception
+    assert any("Seuil de similarité" in t.value and "0.65" in t.value for t in at.toast)
+
+
+def test_only_the_main_pages_exist():
+    assert set(web._PAGES) == {"direct", "photo", "data"}
+    assert not hasattr(web, "page_help")

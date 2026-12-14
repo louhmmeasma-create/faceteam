@@ -87,3 +87,9 @@ def test_selected_pair_for_matrix_cells():
     event = {"selection": {"pick": [{"Réel": "ID_01", "Prédit": "ID_02"}]}}
     assert analytics.selected_pair(event, "pick", "Réel", "Prédit") == ("ID_01", "ID_02")
     assert analytics.selected_pair({"selection": {"pick": []}}, "pick", "Réel", "Prédit") is None
+
+
+def test_identities_roundtrip_with_accents(tmp_path):
+    from src.identities import load_identities
+    path = analytics.save_identities(tmp_path / "data" / "identites.csv", {"id_02": "Asma", "ID_01": "Hélène", "ID_03": "  "})
+    assert load_identities(path) == {"ID_02": "Asma", "ID_01": "Hélène"}    # nom vide ignoré, identifiant en majuscules
