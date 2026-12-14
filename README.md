@@ -123,6 +123,26 @@ python -m src.ui.predict_image photo.jpg    # sur une photo de groupe
 ```
 Le journal de présence est écrit dans `logs/attendance.csv` (une ligne par personne et par jour).
 
+**8. Interface web de contrôle d'assiduité (Streamlit), pour la démonstration**
+```bash
+streamlit run src/ui/streamlit_app.py          # si "streamlit" n'est pas reconnu : python -m streamlit run src/ui/streamlit_app.py
+```
+Le navigateur s'ouvre sur la page de contrôle (interface volontairement simple : fonctions principales seulement) :
+1. **Démarrer le contrôle** : la webcam s'active ; chaque étudiante reconnue (et vivante) passe en « Présent » en direct.
+2. **Arrêter le contrôle** : deux graphiques s'affichent (présents/absents, arrivées au fil du temps).
+3. **Télécharger le CSV** (`date, heure, identifiant, statut, score, source`), sans tableau à l'écran.
+
+Navigation dans la barre latérale (fond clair, texte sombre, logo en haut) :
+- **Contrôle en direct** : trois cartes (présents, absents, taux) et la liste de la séance.
+- **Analyse de photo** : reconnaissance des visages d'une ou plusieurs images (photo de groupe).
+- **Données et évaluation** : précision, FAR, FRR, courbe d'erreurs (un clic règle le seuil) et matrice de confusion.
+
+Le menu de gauche règle seulement le seuil de similarité, l'anti-usurpation et le numéro de caméra.
+L'écran affiche toujours les prénoms, jamais les identifiants (le CSV garde les identifiants) :
+`ID_01 = Hafsa, ID_02 = Asma, ID_03 = Safae, ID_04 = Nassima, ID_05 = Hind, ID_06 = Khadija`
+(définis dans `TEAM_NAMES`, `src/ui/web.py`, et dans `data/identites.csv`).
+Aucune image n'est enregistrée : seuls l'identifiant, l'heure et le statut sont écrits.
+
 ## Règle importante : tout le monde utilise le même code
 
 Les vecteurs ne sont comparables que s'ils viennent **du même modèle et de la même version du code**.
@@ -144,7 +164,7 @@ faceteam/
 │   ├── detection/        # detector.py, preprocess.py
 │   ├── recognition/      # embedder.py, store.py, recognizer.py, train.py, merge.py
 │   ├── antispoofing/     # liveness.py
-│   ├── ui/               # app.py, predict_image.py, attendance.py, drawing.py
+│   ├── ui/               # app.py, predict_image.py, attendance.py, drawing.py + interface web : streamlit_app.py, web.py, session.py, live.py, dashboard.py
 │   ├── evaluation/       # evaluate.py, plots.py
 │   └── security.py       # chiffrement des fichiers d'embeddings
 ├── tests/                # tests automatiques (pytest)
