@@ -59,8 +59,9 @@ ALIGN_METHOD = "crop"
 # Reconnaissance
 # --------------------------------------------------------------------------
 # Similarité cosinus minimale pour accepter une identité (distance cosinus = 1 - similarité).
-# Point de départ pour FaceNet : à affiner avec `python -m src.evaluation.evaluate`.
-MATCH_THRESHOLD = 0.50
+# Choisi avec evaluate (100 photos de test dont 40 inconnus) : plus petit seuil avec FAR <= 1 %.
+# A 0.67 : précision 98 %, FAR 0 %, FRR 3,3 % (EER 4,2 % à 0.66).
+MATCH_THRESHOLD = 0.67
 
 # --------------------------------------------------------------------------
 # Inscription et test (photos séparées, cf. cahier des charges)
