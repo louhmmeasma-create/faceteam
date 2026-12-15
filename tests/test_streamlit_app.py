@@ -75,7 +75,7 @@ def test_start_without_camera_shows_error_and_stops(db, monkeypatch):
 
 def test_full_control_run_marks_the_recognized_student_present(db, monkeypatch):
     _, vectors = db
-    monkeypatch.setenv(web.ENV_MAX_FRAMES, "6")
+    monkeypatch.setenv(web.ENV_MAX_FRAMES, "14")
     monkeypatch.setattr(web, "open_capture", lambda source: FakeCapture())
     monkeypatch.setattr(web, "load_models", lambda: (FakeDetector([detection(50, 50, 200)]),
                                                      FakeEmbedder([vectors[0]])))

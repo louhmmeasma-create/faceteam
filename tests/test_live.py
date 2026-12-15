@@ -85,3 +85,57 @@ def test_video_can_loop():
     capture = FakeCapture(frames=4)
     frames = list(iter_live(capture, FakePipeline([]), session(), skip=1, loop_video=True, max_frames=10))
     assert len(frames) == 10 and capture.rewinds >= 2
+
+
+# --------------------------------------------------------------------------- confirmation stricte
+from src.ui.live import IdentityConfirmer, VERIFYING
+
+
+def _face(name="ID_01", score=0.9, liveness="live", box=(100, 100, 80, 80)):
+    return FaceResult(box, name, score, liveness)
+
+
+def test_name_hidden_until_confirmed_several_times():
+    conf = IdentityConfirmer(threshold=0.67, needed=3, margin=0.03)
+    states = [conf.update([_face()])[0].liveness for _ in range(3)]
+    assert states == [VERIFYING, VERIFYING, "live"]
+
+
+def test_one_wrong_name_resets_the_count():
+    conf = IdentityConfirmer(threshold=0.67, needed=3, margin=0.03)
+    conf.update([_face("ID_01")])
+    conf.update([_face("ID_01")])
+    assert conf.update([_face("ID_02")])[0].liveness == VERIFYING     # erreur isolée : on repart de zéro
+    assert conf.update([_face("ID_01")])[0].liveness == VERIFYING
+    assert conf.update([_face("ID_01")])[0].liveness == VERIFYING
+    assert conf.update([_face("ID_01")])[0].liveness == "live"
+
+
+def test_score_must_exceed_threshold_plus_margin():
+    conf = IdentityConfirmer(threshold=0.67, needed=2, margin=0.03)
+    for _ in range(5):
+        assert conf.update([_face(score=0.68)])[0].liveness == VERIFYING   # trop juste
+    assert conf.update([_face(score=0.75)])[0].liveness == VERIFYING
+    assert conf.update([_face(score=0.75)])[0].liveness == "live"
+
+
+def test_spoof_and_unknown_are_left_untouched():
+    conf = IdentityConfirmer(threshold=0.67, needed=3)
+    assert conf.update([_face(liveness="spoof")])[0].liveness == "spoof"
+    assert conf.update([_face(name="Inconnu", score=0.3, liveness="live")])[0].liveness == "live"
+
+
+def test_verifying_faces_are_not_counted_present():
+    sess = S.AttendanceSession(["ID_01"], clock=lambda: datetime(2026, 12, 15, 9, 0, 0))
+    verifying = FaceResult((10, 10, 100, 100), "ID_01", 0.9, VERIFYING)
+    assert sess.observe([verifying]) == []
+    assert sess.summary()["present"] == 0
+
+
+def test_iter_live_hides_the_name_then_confirms():
+    sess = S.AttendanceSession(["ID_01"], clock=lambda: datetime(2026, 12, 15, 9, 0, 0))
+    pipeline = FakePipeline([_face()])
+    frames = list(iter_live(FakeCapture(frames=4), pipeline, sess, skip=1,
+                            confirmer=IdentityConfirmer(threshold=0.67, needed=3)))
+    assert [f.results[0].liveness for f in frames] == [VERIFYING, VERIFYING, "live", "live"]
+    assert sess.summary()["present"] == 1

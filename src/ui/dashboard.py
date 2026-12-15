@@ -190,6 +190,8 @@ def describe_state(results, identities=None):
         return "alert", "Photo ou écran détecté : présence refusée."
     if primary.liveness == "blurry":
         return "warn", "Image floue : approchez-vous ou améliorez la lumière."
+    if primary.liveness == "verifying":
+        return "warn", "Vérification de l'identité en cours : restez face à la caméra."
     if not primary.known:
         return "warn", f"Visage inconnu (meilleure similarité {primary.score:.2f})."
     name = display_name(primary.name, identities)
