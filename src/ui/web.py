@@ -35,7 +35,7 @@ from src.ui import charts as C
 from src.ui import dashboard as D
 from src.ui import session as S
 from src.ui.drawing import annotate
-from src.ui.live import iter_live, open_capture
+from src.ui.live import IdentityConfirmer, iter_live, open_capture
 
 LIVE_TITLE = "Contrôle en direct"
 PHOTO_TITLE = "Analyse de photo"
@@ -318,7 +318,8 @@ def run_loop(sess, store, settings, identities, panels, video_ph):
         st.rerun()
 
     max_frames = int(os.environ.get(ENV_MAX_FRAMES, "0") or 0) or None
-    stream = iter_live(capture, pipeline, sess, skip=settings.skip, identities=identities, max_frames=max_frames)
+    stream = iter_live(capture, pipeline, sess, skip=settings.skip, identities=identities, max_frames=max_frames,
+                       confirmer=IdentityConfirmer(threshold=settings.threshold))
     try:
         for live in stream:
             video_ph.image(live.image, channels="BGR", output_format="JPEG", width="stretch")

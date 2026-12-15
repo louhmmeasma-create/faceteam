@@ -83,6 +83,8 @@ class AttendanceSession:
         self._forget_stale(now)
         new_arrivals = []
         for result in results:
+            if result.liveness == "verifying":     # identité pas encore confirmée : rien n'est enregistré
+                continue
             if result.liveness == "spoof":
                 self._alert(now, EVENT_SPOOF, result.name if result.known else "")
                 continue
