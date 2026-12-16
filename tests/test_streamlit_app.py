@@ -75,7 +75,7 @@ def test_start_without_camera_shows_error_and_stops(db, monkeypatch):
 
 def test_full_control_run_marks_the_recognized_student_present(db, monkeypatch):
     _, vectors = db
-    monkeypatch.setenv(web.ENV_MAX_FRAMES, "14")
+    monkeypatch.setenv(web.ENV_MAX_FRAMES, "6")
     monkeypatch.setattr(web, "open_capture", lambda source: FakeCapture())
     monkeypatch.setattr(web, "load_models", lambda: (FakeDetector([detection(50, 50, 200)]),
                                                      FakeEmbedder([vectors[0]])))
@@ -158,3 +158,25 @@ def test_changing_an_option_shows_a_toast(db):
 def test_only_the_main_pages_exist():
     assert set(web._PAGES) == {"direct", "photo", "data"}
     assert not hasattr(web, "page_help")
+
+
+def test_stopped_session_asks_the_teacher_to_confirm_attendance(db):
+    at = _run("direct")
+    assert not at.exception
+    assert any("Confirmation de l" in m.value for m in at.markdown)
+    assert len(at.radio) >= 1                                  # un choix par personne
+    assert any("Confirmez d'abord" in c.value for c in at.caption)      # export verrouillé
+    at.button(key="btn_confirm").click().run()
+    assert not at.exception
+    assert any("confirmée par l'enseignant" in s.value for s in at.success)
+    assert any("Liste confirmée" in c.value for c in at.caption)        # export débloqué
+
+
+def test_teacher_correction_updates_the_list_and_clears_the_confirmation(db):
+    at = _run("direct")
+    at.button(key="btn_confirm").click().run()
+    first = at.radio[0]
+    first.set_value("Valider présent").run()
+    assert not at.exception
+    assert not at.success                                      # il faut reconfirmer après une correction
+    assert at.button(key="btn_confirm")

@@ -7,7 +7,7 @@ Version simplifiée (fonctions principales) avec thème clair/sombre (bouton en 
 choix mémorisé dans le navigateur).
 Pages (navigation dans la barre latérale, sous le logo) :
     Contrôle en direct   : « Démarrer le contrôle » (webcam), présents/absents en direct ;
-                           à l'arrêt : 2 graphiques de séance et export CSV
+                           à l'arrêt : 2 graphiques, confirmation de l'enseignant et export CSV
     Analyse de photo     : identifier les visages d'une photo (photo de groupe)
     Données et évaluation: précision, FAR, FRR, courbe d'erreurs (un clic règle le seuil)
                            et matrice de confusion
@@ -18,6 +18,8 @@ charts.py ; ce fichier ne fait que les relier à Streamlit. Aucun emoji : icône
 """
 import os
 from dataclasses import dataclass
+from datetime import datetime
+from html import escape
 from pathlib import Path
 
 import cv2
@@ -35,7 +37,7 @@ from src.ui import charts as C
 from src.ui import dashboard as D
 from src.ui import session as S
 from src.ui.drawing import annotate
-from src.ui.live import IdentityConfirmer, iter_live, open_capture
+from src.ui.live import iter_live, open_capture
 
 LIVE_TITLE = "Contrôle en direct"
 PHOTO_TITLE = "Analyse de photo"
@@ -57,6 +59,7 @@ CSV_SEP_STANDARD = ","
 ENV_DB = "FACETEAM_DB"                    # chemin de la base (tests et démonstrations)
 ENV_MAX_FRAMES = "FACETEAM_MAX_FRAMES"    # arrête le flux après N images (tests et démonstrations)
 THRESHOLD_MIN, THRESHOLD_MAX = 0.30, 0.80
+DEFAULT_THRESHOLD = 0.67                  # seuil retenu dans l'évaluation (FAR 0 %, FRR 3,3 %, précision 98 %)
 
 
 def team_identities():
@@ -178,7 +181,7 @@ def sidebar_settings():
     db_path = os.environ.get(ENV_DB, str(config.DB_PATH))
     with st.sidebar.expander("Reconnaissance", expanded=True, icon=":material/target:"):
         threshold = st.slider(
-            "Seuil de similarité", THRESHOLD_MIN, THRESHOLD_MAX, float(config.MATCH_THRESHOLD), 0.01, key="threshold",
+            "Seuil de similarité", THRESHOLD_MIN, THRESHOLD_MAX, DEFAULT_THRESHOLD, 0.01, key="threshold",
             help="Plus haut = plus strict (moins d'inconnus acceptés, plus de membres refusés). "
                  "Astuce : sur la page « Données et évaluation », un clic sur la courbe règle le seuil.")
         liveness = st.toggle("Anti-usurpation (photo ou écran)", value=True, key="liveness",
@@ -194,6 +197,7 @@ def sidebar_settings():
 def _start():
     ss = st.session_state
     ss.running = True
+    ss.pop("confirmed_at", None)                  # la liste devra être reconfirmée après ce contrôle
     if ss.get("session") is not None:
         ss.session.ended_at = None
 
@@ -237,7 +241,7 @@ def _apply_clicked_threshold(event, key):
     if ss.get(f"last_pick_{key}") == value:
         return                                    # déjà traité : la sélection reste affichée au rerun suivant
     ss[f"last_pick_{key}"] = value
-    if abs(value - float(ss.get("threshold", config.MATCH_THRESHOLD))) >= 0.005:
+    if abs(value - float(ss.get("threshold", DEFAULT_THRESHOLD))) >= 0.005:
         ss["pending_threshold"] = value
         ss["toast"] = f"Seuil réglé à {value:.2f}"
         st.rerun()
@@ -300,7 +304,8 @@ def page_live(ctx):
                   else "Démarrage")
     if not ss.running:
         video_ph.markdown(D.empty_video_html(False), unsafe_allow_html=True)
-        section_overview(sess)
+        section_overview(sess, identities)
+        section_validation(sess, identities)
         section_export(sess)
     else:
         video_ph.markdown(D.empty_video_html(True), unsafe_allow_html=True)
@@ -318,8 +323,7 @@ def run_loop(sess, store, settings, identities, panels, video_ph):
         st.rerun()
 
     max_frames = int(os.environ.get(ENV_MAX_FRAMES, "0") or 0) or None
-    stream = iter_live(capture, pipeline, sess, skip=settings.skip, identities=identities, max_frames=max_frames,
-                       confirmer=IdentityConfirmer(threshold=settings.threshold))
+    stream = iter_live(capture, pipeline, sess, skip=settings.skip, identities=identities, max_frames=max_frames)
     try:
         for live in stream:
             video_ph.image(live.image, channels="BGR", output_format="JPEG", width="stretch")
@@ -336,33 +340,98 @@ def run_loop(sess, store, settings, identities, panels, video_ph):
 
 
 # --------------------------------------------------------------------------- séance arrêtée
-def section_overview(sess):
-    """Les deux graphiques essentiels : présents/absents et arrivées au fil du temps."""
+def _arrival_rows(sess, identities):
+    """Pour chaque membre : (nom, secondes après le début ou None, heure d'arrivée)."""
+    arrived = sorted((sess.arrivals[p].time, p) for p in sess.members if p in sess.arrivals and sess.is_present(p))
+    rows = [(display_name(p, identities), max((when - sess.started_at).total_seconds(), 0.0), when.strftime("%H:%M:%S"))
+            for when, p in arrived]
+    rows += [(display_name(p, identities), None, "") for p in sess.members if not sess.is_present(p)]
+    return rows
+
+
+def section_overview(sess, identities):
+    """Résultat de la séance : qui est présent ou absent, puis deux graphiques."""
     summary = sess.summary()
-    if not sess.has_activity() and not summary["present"]:
+    if not sess.members:
         return
     st.divider()
     st.markdown(D.section_html("Résultat de la séance", "activity", "c-violet"), unsafe_allow_html=True)
+    present = [display_name(p, identities) for p in sess.present()]
+    absent = [display_name(p, identities) for p in sess.absent()]
+    st.markdown(f"**Présents ({len(present)}) :** {', '.join(present) or 'personne'}  \n"
+                f"**Absents ({len(absent)}) :** {', '.join(absent) or 'personne'}")
     left, right = st.columns([2, 3], gap="large")
     with left:
         st.caption("Présents et absents")
         st.altair_chart(C.presence_donut(summary["present"], summary["absent"]), width="stretch")
     with right:
-        st.caption("Arrivées au fil du temps")
-        if sess.arrivals:
-            st.altair_chart(C.arrivals_chart(sess.timeline()), width="stretch")
-        else:
-            st.info("Aucune arrivée enregistrée pour le moment.", icon=":material/hourglass_empty:")
+        st.caption("Qui est arrivé, et à quelle heure")
+        st.altair_chart(C.arrivals_by_person_chart(_arrival_rows(sess, identities)), width="stretch")
+
+
+def _apply_decision(sess, person, key):
+    """L'enseignant change le choix d'une personne : la séance est mise à jour et la confirmation retirée."""
+    st.session_state.pop("confirmed_at", None)
+    sess.set_decision(person, st.session_state[key])
+
+
+def _confirm_list():
+    st.session_state["confirmed_at"] = (st.session_state.get("serial", 0), datetime.now())
+
+
+def _is_confirmed():
+    done = st.session_state.get("confirmed_at")
+    return bool(done) and done[0] == st.session_state.get("serial", 0)
+
+
+def section_validation(sess, identities):
+    """Confirmation de l'enseignant : vérifier la présence de chaque personne, corriger, puis confirmer la liste.
+
+    « Automatique » garde la décision de la reconnaissance ; « Valider présent » et « Marquer absent »
+    sont des corrections manuelles (colonne « source » = manuel dans le CSV).
+    """
+    if not sess.members:
+        return
+    ss = st.session_state
+    serial = ss.get("serial", 0)
+    st.divider()
+    st.markdown(D.section_html("Confirmation de l'enseignant", "user-check", "c-green"), unsafe_allow_html=True)
+    st.caption("Vérifiez la présence de chaque personne. Corrigez si besoin (« Valider présent » ou « Marquer absent »), "
+               "puis confirmez la liste. « Automatique » garde la décision de la reconnaissance.")
+    for person in sess.members:
+        key = f"decision_{serial}_{person}"
+        label = sess.decision_label(person)
+        present = sess.is_present(person)
+        detail = ("Présent" if present else "Absent") + ("" if label == S.DECISION_AUTO else " · corrigé par l'enseignant")
+        with st.container(border=True):
+            info, choice = st.columns([2, 3], gap="medium", vertical_alignment="center")
+            tone = "ft-b-in" if present else "ft-b-out"
+            info.markdown(f'<div class="ft-name">{escape(display_name(person, identities))}</div>'
+                          f'<span class="ft-badge {tone}" style="margin-left:0">{detail}</span>', unsafe_allow_html=True)
+            choice.radio(display_name(person, identities), S.DECISIONS, index=S.DECISIONS.index(label), key=key,
+                         horizontal=True, label_visibility="collapsed", on_change=_apply_decision, args=(sess, person, key))
+    if _is_confirmed():
+        when = ss["confirmed_at"][1]
+        st.success(f"Liste de présence confirmée par l'enseignant à {when:%H:%M:%S}.", icon=":material/verified:")
+    else:
+        st.button("Confirmer la liste de présence", icon=":material/verified:", type="primary",
+                  on_click=_confirm_list, key="btn_confirm")
 
 
 def section_export(sess):
-    """Export CSV : un seul bouton, sans tableau."""
+    """Export CSV de la liste confirmée par l'enseignant : un seul bouton, sans tableau."""
     st.divider()
     st.markdown(D.section_html("Export de la séance", "target", "c-green"), unsafe_allow_html=True)
+    locked = bool(sess.members) and not _is_confirmed()
+    if locked:
+        st.caption("Confirmez d'abord la liste de présence ci-dessus : le CSV contient la liste confirmée par l'enseignant.")
+    else:
+        st.caption("Liste confirmée par l'enseignant : le CSV contient les présences confirmées.")
     excel = st.toggle("Format pour Excel en français (séparateur « ; »)", value=True, key="csv_excel")
     sep = CSV_SEP_EXCEL if excel else CSV_SEP_STANDARD
     st.download_button("Télécharger le CSV", icon=":material/download:", data=sess.to_csv_bytes(sep),
-                       file_name=sess.default_filename(), mime="text/csv", type="primary", key="btn_download")
+                       file_name=sess.default_filename(), mime="text/csv", type="primary", key="btn_download",
+                       disabled=locked)
 
 
 # =============================================================================== page : photo
