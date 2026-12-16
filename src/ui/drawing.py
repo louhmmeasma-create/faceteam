@@ -30,8 +30,6 @@ def describe(result, debug=False, identities=None):
         status = result.liveness
         if status in ("disabled", "live"):
             text, color = f"{name} ({result.score:.2f})", GREEN
-        elif status == "verifying":
-            text, color = "Verification...", ORANGE
         elif status == "spoof":
             text, color = "Photo/ecran suspect", RED
         elif status == "blurry":

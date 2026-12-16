@@ -12,7 +12,7 @@ from src import config
 from src.ui.dashboard import ROC_MAX, ROC_MIN, TARGET_FAR, TARGET_FRR
 
 MAUVE, ROSE, PALE, SAGE, SAGE_D = "#8B5CF6", "#F472B6", "#EFE7FB", "#22A06B", "#1FA36B"
-RED, CHAMPAGNE, INK, GRAY = "#F0476A", "#F59E0B", "#7D7993", "#9A96AD"
+RED, CHAMPAGNE, INK, GRAY = "#F0476A", "#F59E0B", "#6B6785", "#9A96AD"
 # noms historiques utilisés plus bas : courbe principale, réussite, alerte, repère, neutre
 BLUE, GREEN, AMBER, VIOLET = MAUVE, SAGE_D, CHAMPAGNE, "#F97316"
 PICK = "pick"       # nom du paramètre « clic » lu par l'interface
@@ -23,7 +23,7 @@ def _style(chart, height):
             .configure_view(strokeWidth=0)
             .configure(font="Inter, system-ui, sans-serif", background="rgba(0,0,0,0)")
             .configure_axis(grid=True, gridColor="rgba(140,135,165,.28)", gridOpacity=1, domain=False, tickSize=0, labelPadding=6,
-                            titlePadding=10, labelFontSize=11, titleFontSize=11, titleFontWeight=600,
+                            titlePadding=10, labelFontSize=12, titleFontSize=12, titleFontWeight=600,
                             labelColor=INK, titleColor=INK)
             .configure_legend(orient="top", title=None, symbolType="circle", labelFontSize=12, padding=0, labelColor=INK)
             .configure_title(fontSize=14, anchor="start", color=INK))
@@ -34,41 +34,72 @@ def _range_mask(thresholds, lo, hi):
 
 
 # ----------------------------------------------------------------------------- seuil : FAR / FRR
-def threshold_chart(result, current, lo=ROC_MIN, hi=ROC_MAX, height=330):
-    """Courbes FAR et FRR selon le seuil. Survol = valeurs, clic = choisir ce seuil."""
+def threshold_chart(result, current, lo=ROC_MIN, hi=ROC_MAX, height=360):
+    """Courbes FAR et FRR selon le seuil. Survol = valeurs, clic = choisir ce seuil.
+
+    L'axe vertical est étiré près de 0 (échelle symlog) pour que le FRR et la zone « objectif < 5 % »
+    restent lisibles. Les valeurs au seuil actuel et le point d'égale erreur sont écrits sur le graphique.
+    """
     t = np.asarray(result["thresholds"])
+    far_all, frr_all = np.asarray(result["far"]) * 100, np.asarray(result["frr"]) * 100
     mask = _range_mask(t, lo, hi)
+    far_label, frr_label = "FAR (inconnu accepté)", "FRR (membre refusé)"
     frame = pd.concat([
-        pd.DataFrame({"Seuil": t[mask], "Taux": np.asarray(result["far"])[mask] * 100, "Courbe": "FAR (inconnu accepté)"}),
-        pd.DataFrame({"Seuil": t[mask], "Taux": np.asarray(result["frr"])[mask] * 100, "Courbe": "FRR (membre refusé)"}),
+        pd.DataFrame({"Seuil": t[mask], "Taux": far_all[mask], "Courbe": far_label}),
+        pd.DataFrame({"Seuil": t[mask], "Taux": frr_all[mask], "Courbe": frr_label}),
     ])
-    colors = alt.Scale(domain=["FAR (inconnu accepté)", "FRR (membre refusé)"], range=[RED, BLUE])
+    colors = alt.Scale(domain=[far_label, frr_label], range=[RED, BLUE])
     pick = alt.selection_point(name=PICK, fields=["Seuil"], on="click", nearest=True, toggle=False, empty=False)
     hover = alt.selection_point(name="hover", fields=["Seuil"], on="mouseover", nearest=True, clear="mouseout", empty=False)
 
-    x = alt.X("Seuil:Q", scale=alt.Scale(domain=[lo, hi], nice=False), axis=alt.Axis(format=".2f", title="Seuil de similarité"))
-    y = alt.Y("Taux:Q", scale=alt.Scale(domain=[0, 100], nice=False), axis=alt.Axis(title="Taux d'erreur (%)", format=".0f"))
+    y_scale = alt.Scale(type="symlog", constant=2, domain=[0, 100], nice=False)
+    x = alt.X("Seuil:Q", scale=alt.Scale(domain=[lo, hi], nice=False, zero=False),
+              axis=alt.Axis(format=".2f", title="Seuil de similarité", values=[round(v, 2) for v in np.arange(lo, hi + 1e-9, 0.05)]))
+    y = alt.Y("Taux:Q", scale=y_scale,
+              axis=alt.Axis(title="Taux d'erreur (%), échelle étirée près de 0", format=".0f", values=[0, 1, 2, 5, 10, 20, 50, 100]))
     base = alt.Chart(frame).encode(x=x, y=y)
 
-    band = alt.Chart(pd.DataFrame({"a": [0], "b": [TARGET_FAR * 100]})).mark_rect(color=SAGE, opacity=0.22).encode(
-        y="a:Q", y2="b:Q")
-    lines = base.mark_line(strokeWidth=3, interpolate="monotone").encode(color=alt.Color("Courbe:N", scale=colors))
+    band = alt.Chart(pd.DataFrame({"a": [0], "b": [TARGET_FAR * 100]})).mark_rect(color=SAGE, opacity=0.25).encode(
+        y=alt.Y("a:Q", scale=y_scale), y2="b:Q")
+    band_label = alt.Chart(pd.DataFrame({"Seuil": [lo], "Taux": [TARGET_FAR * 100], "Libellé": ["Objectif : moins de 5 %"]})).mark_text(
+        align="left", baseline="bottom", dx=6, dy=-3, fontSize=12, fontWeight=700, color=SAGE_D).encode(
+        x="Seuil:Q", y=alt.Y("Taux:Q", scale=y_scale), text="Libellé:N")
+    lines = base.mark_line(strokeWidth=3.5, interpolate="linear").encode(color=alt.Color("Courbe:N", scale=colors))
     hit = base.mark_point(size=260, opacity=0).encode(color=alt.Color("Courbe:N", scale=colors)).add_params(pick, hover)
     dots = base.mark_point(filled=True, size=90, stroke="white", strokeWidth=1.5).encode(
         color=alt.Color("Courbe:N", scale=colors), opacity=alt.condition(hover, alt.value(1), alt.value(0)),
         tooltip=[alt.Tooltip("Courbe:N"), alt.Tooltip("Seuil:Q", format=".2f"), alt.Tooltip("Taux:Q", format=".1f", title="Taux (%)")])
-    guide = base.mark_rule(color=GRAY, strokeDash=[3, 3]).encode(
-        opacity=alt.condition(hover, alt.value(0.8), alt.value(0)))
+    guide = base.mark_rule(color=GRAY, strokeDash=[3, 3]).encode(opacity=alt.condition(hover, alt.value(0.8), alt.value(0)))
+
+    # seuil actuel : trait orange, valeur du FAR et du FRR écrites à côté
+    idx = int(np.argmin(np.abs(t - current)))
+    far_now, frr_now = float(far_all[idx]), float(frr_all[idx])
+    right_side = current > hi - 0.12                          # écrire à gauche du trait seulement près du bord droit
     now = alt.Chart(pd.DataFrame({"Seuil": [current], "Libellé": [f"seuil actuel {current:.2f}"]}))
     now_rule = now.mark_rule(color=VIOLET, strokeWidth=2, strokeDash=[6, 4]).encode(x="Seuil:Q")
-    now_text = now.mark_text(color=VIOLET, align="left", dx=6, dy=-4, baseline="bottom", fontWeight=600, fontSize=11).encode(
-        x="Seuil:Q", y=alt.value(14), text="Libellé:N")
-    layers = [band, lines, guide, now_rule, now_text, hit, dots]
+    now_text = now.mark_text(color=VIOLET, align="right", dx=-6, dy=-4,
+                             baseline="bottom", fontWeight=700, fontSize=12).encode(x="Seuil:Q", y=alt.value(14), text="Libellé:N")
+    stretch = lambda v: np.log1p(v / 2.0) / np.log1p(50.0)       # même étirement que l'axe vertical
+    close = abs(stretch(far_now) - stretch(frr_now)) < 0.12     # deux valeurs trop proches : l'une au-dessus, l'autre dessous
+    far_top = far_now >= frr_now
+    dy_far = (-14 if far_top else 17) if close else -12
+    dy_frr = (17 if far_top else -14) if close else -12
+    values = pd.DataFrame({
+        "Seuil": [t[idx], t[idx]], "Taux": [far_now, frr_now], "Courbe": [far_label, frr_label],
+        "Libellé": [f"FAR {far_now:.1f} %", f"FRR {frr_now:.1f} %"], "dy": [dy_far, dy_frr]})
+    now_points = alt.Chart(values).mark_point(filled=True, size=120, stroke="white", strokeWidth=2).encode(
+        x="Seuil:Q", y=alt.Y("Taux:Q", scale=y_scale), color=alt.Color("Courbe:N", scale=colors, legend=None))
+    label_side = dict(align="right" if right_side else "left", dx=-10 if right_side else 10, fontWeight=700, fontSize=12)
+    now_labels = [
+        alt.Chart(values.iloc[[row]]).mark_text(dy=float(values.iloc[row]["dy"]), **label_side).encode(
+            x="Seuil:Q", y=alt.Y("Taux:Q", scale=y_scale), text="Libellé:N", color=alt.Color("Courbe:N", scale=colors, legend=None))
+        for row in (0, 1)]
+    layers = [band, band_label, lines, guide, now_rule, now_text, hit, dots, now_points, *now_labels]
     if result.get("eer") is not None and lo <= result["eer_threshold"] <= hi:
         eer = pd.DataFrame({"Seuil": [result["eer_threshold"]], "Taux": [result["eer"] * 100],
                             "Point": [f"EER {result['eer']:.1%}"]})
-        layers.append(alt.Chart(eer).mark_point(shape="diamond", size=170, filled=True, color=AMBER, stroke="white").encode(
-            x="Seuil:Q", y="Taux:Q", tooltip=["Point:N", alt.Tooltip("Seuil:Q", format=".2f")]))
+        layers.append(alt.Chart(eer).mark_point(shape="diamond", size=190, filled=True, color=AMBER, stroke="white", strokeWidth=1.5).encode(
+            x="Seuil:Q", y=alt.Y("Taux:Q", scale=y_scale), tooltip=["Point:N", alt.Tooltip("Seuil:Q", format=".2f")]))
     return _style(alt.layer(*layers), height)
 
 
@@ -101,43 +132,44 @@ def roc_chart(result, current, lo=ROC_MIN, hi=ROC_MAX, height=330):
 
 
 # ----------------------------------------------------------------------------- matrice de confusion
-def confusion_chart(matrix, labels, names=None, height=360):
+def confusion_chart(matrix, labels, names=None, height=400):
     """Matrice de confusion cliquable (réel en ligne, prédit en colonne).
 
     Vert = personne bien reconnue (diagonale), corail = erreur, case claire = aucune photo.
-    L'intensité de la couleur suit le nombre de photos.
+    La couleur dépend de la part de la ligne : 10 photos sur 10 = vert plein, qu'il y ait 10 ou 40 photos.
     """
     names = names or list(labels)
     totals = np.asarray(matrix).sum(axis=1)
-    counts = np.asarray(matrix, dtype=float)
-    diagonal = np.diag(counts)
-    peak_ok = max(float(diagonal.max()) if diagonal.size else 0.0, 1.0)
-    errors = counts - np.diag(diagonal)
-    peak_err = max(float(errors.max()) if errors.size else 0.0, 1.0)
     rows = []
     for i, real in enumerate(names):
         for j, predicted in enumerate(names):
             count = int(matrix[i][j])
-            share = (count / totals[i] * 100) if totals[i] else 0.0
-            tone = (count / peak_ok) if i == j else -(count / peak_err)
-            rows.append({"Réel": real, "Prédit": predicted, "Nombre": count, "Part": share, "Ton": tone})
+            share = (count / totals[i]) if totals[i] else 0.0
+            if count == 0:
+                tone = 0.0
+            elif i == j:
+                tone = 0.35 + 0.65 * share                    # bien reconnu : du vert clair au vert plein
+            else:
+                tone = -(0.8 + 0.2 * share)                   # erreur : toujours bien visible
+            rows.append({"Réel": real, "Prédit": predicted, "Nombre": count, "Part": share * 100, "Ton": tone})
     frame = pd.DataFrame(rows)
     pick = alt.selection_point(name=PICK, fields=["Réel", "Prédit"], on="click", toggle=False, empty=False)
     order = list(names)
-    scale = alt.Scale(domain=[-1, 0, 1], range=[RED, "#F6EDFB", SAGE_D], clamp=True)
+    scale = alt.Scale(domain=[-1, 0, 1], range=[RED, "#F3EEF8", SAGE_D], clamp=True)
     base = alt.Chart(frame).encode(
-        x=alt.X("Prédit:N", sort=order, axis=alt.Axis(orient="top", labelAngle=-30, title="Prédit")),
-        y=alt.Y("Réel:N", sort=order, axis=alt.Axis(title="Réel")))
-    cells = base.mark_rect(cornerRadius=6, stroke=MAUVE, strokeWidth=3).encode(
+        x=alt.X("Prédit:N", sort=order, axis=alt.Axis(orient="top", labelAngle=0, title="Personne prédite par le système", labelFontSize=12, labelFontWeight=600)),
+        y=alt.Y("Réel:N", sort=order, axis=alt.Axis(title="Personne réelle", labelFontSize=12, labelFontWeight=600)))
+    cells = base.mark_rect(stroke="white", strokeWidth=2).encode(
         color=alt.Color("Ton:Q", scale=scale, legend=None),
-        strokeOpacity=alt.condition(pick, alt.value(1), alt.value(0)),
+        stroke=alt.condition(pick, alt.value(MAUVE), alt.value("white")),
+        strokeWidth=alt.condition(pick, alt.value(4), alt.value(2)),
         tooltip=["Réel:N", "Prédit:N", alt.Tooltip("Nombre:Q", title="Photos"), alt.Tooltip("Part:Q", format=".0f", title="Part de la ligne (%)")]
     ).add_params(pick)
-    text = base.mark_text(fontWeight=700, fontSize=14).encode(
+    text = base.mark_text(fontWeight=700, fontSize=15).encode(
         text=alt.condition(alt.datum.Nombre > 0, "Nombre:Q", alt.value("")),
-        color=alt.condition("abs(datum.Ton) > 0.55", alt.value("white"), alt.value("#3A2A5E")))
-    return _style(alt.layer(cells, text), height).configure_axis(grid=False, domain=False, tickSize=0, labelFontSize=11, labelColor=INK,
-                                                                  titleFontSize=11, titleFontWeight=600, titleColor=INK)
+        color=alt.condition("abs(datum.Ton) > 0.5", alt.value("white"), alt.value("#3A2A5E")))
+    return _style(alt.layer(cells, text), height).configure_axis(grid=False, domain=False, tickSize=0, labelFontSize=12, labelColor=INK,
+                                                                  titleFontSize=12, titleFontWeight=700, titleColor=INK, labelPadding=8)
 
 
 # ----------------------------------------------------------------------------- distribution des scores
@@ -167,7 +199,7 @@ def score_chart(genuine, impostors, threshold, impostor_label="imposteurs", heig
 
 
 # ----------------------------------------------------------------------------- séance
-def presence_donut(present, absent, height=230):
+def presence_donut(present, absent, height=270):
     """Anneau présents / absents avec le taux au centre."""
     total = present + absent
     rate = (present / total) if total else 0.0
@@ -181,6 +213,34 @@ def presence_donut(present, absent, height=230):
     return (alt.layer(arcs, center, sub).properties(height=height)
             .configure_view(strokeWidth=0).configure(font="Inter, system-ui, sans-serif", background="rgba(0,0,0,0)")
             .configure_legend(orient="bottom", title=None, symbolType="circle", labelColor=INK))
+
+
+def arrivals_by_person_chart(rows):
+    """Une barre par personne : quand elle est arrivée (présente) ou « Absent » (rouge).
+
+    rows : [(nom, secondes depuis le début ou None, heure « HH:MM:SS » ou "")].
+    """
+    frame = pd.DataFrame(rows, columns=["Étudiant", "Secondes", "Heure"])
+    present = frame["Secondes"].notna()
+    longest = float(frame["Secondes"].max()) if present.any() else 0.0
+    in_minutes = longest > 180
+    unit, title = (60.0, "Minutes après le début du contrôle") if in_minutes else (1.0, "Secondes après le début du contrôle")
+    frame["Valeur"] = frame["Secondes"].fillna(0.0) / unit
+    frame["Statut"] = np.where(present, "Présent", "Absent")
+    frame["Libellé"] = np.where(present, "à " + frame["Heure"], "Absent")
+    order = list(frame["Étudiant"])
+    top = max(float(frame["Valeur"].max()), 1.0) * 1.35
+    colors = alt.Scale(domain=["Présent", "Absent"], range=[SAGE_D, RED])
+    base = alt.Chart(frame).encode(
+        y=alt.Y("Étudiant:N", sort=order, axis=alt.Axis(title=None, labelFontSize=12, labelLimit=140)),
+        x=alt.X("Valeur:Q", scale=alt.Scale(domain=[0, top], nice=False),
+                axis=alt.Axis(title=title, format=".0f" if not in_minutes else ".1f", tickMinStep=1 if not in_minutes else 0.5)))
+    bars = base.mark_bar(cornerRadiusEnd=6, size=18).encode(
+        color=alt.Color("Statut:N", scale=colors, legend=None),
+        tooltip=["Étudiant:N", "Statut:N", alt.Tooltip("Libellé:N", title="Détail")])
+    labels = base.mark_text(align="left", dx=8, fontWeight=700, fontSize=12).encode(
+        text="Libellé:N", color=alt.Color("Statut:N", scale=colors, legend=None))
+    return _style(alt.layer(bars, labels), max(150, 44 * len(frame) + 56))
 
 
 def arrivals_chart(points, height=230):

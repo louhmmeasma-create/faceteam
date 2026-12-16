@@ -129,8 +129,9 @@ streamlit run src/ui/streamlit_app.py          # si "streamlit" n'est pas reconn
 ```
 Le navigateur s'ouvre sur la page de contrôle (interface volontairement simple : fonctions principales seulement) :
 1. **Démarrer le contrôle** : la webcam s'active ; chaque étudiante reconnue (et vivante) passe en « Présent » en direct.
-2. **Arrêter le contrôle** : deux graphiques s'affichent (présents/absents, arrivées au fil du temps).
-3. **Télécharger le CSV** (`date, heure, identifiant, statut, score, source`), sans tableau à l'écran.
+2. **Arrêter le contrôle** : résumé des présents/absents et deux graphiques (présents/absents, qui est arrivé et quand).
+3. **Confirmation de l'enseignant** : pour chaque personne, « Automatique », « Valider présent » ou « Marquer absent », puis « Confirmer la liste de présence ».
+4. **Télécharger le CSV** (disponible une fois la liste confirmée par l'enseignant) (`date, heure, identifiant, statut, score, source`), sans tableau à l'écran.
 
 Navigation dans la barre latérale (fond clair, texte sombre, logo en haut) :
 - **Contrôle en direct** : trois cartes (présents, absents, taux) et la liste de la séance.

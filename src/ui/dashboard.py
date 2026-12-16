@@ -41,12 +41,12 @@ CSS = """
 .block-container{padding-top:1.4rem;max-width:1400px}
 header[data-testid="stHeader"]{background:transparent;color:var(--text)}
 h1,h2,h3,h4,[data-testid="stMain"] [data-testid="stMarkdownContainer"] p,[data-testid="stMain"] [data-testid="stWidgetLabel"] *{color:var(--text)}
-[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:var(--muted)}
+[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:var(--muted);opacity:1}
 hr{border-color:var(--border)}
 /* ============ barre latérale : bleu nuit, 280 px ============ */
 section[data-testid="stSidebar"]{background:var(--side-bg);border-right:1px solid rgba(255,255,255,.06);color:#F5F3FA}
 section[data-testid="stSidebar"][aria-expanded="true"]{width:280px!important;min-width:280px!important}
-section[data-testid="stSidebar"] [data-testid="stSidebarContent"]{padding-top:.6rem}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"]{padding-top:.6rem;overflow-x:hidden}
 section[data-testid="stSidebar"] [data-testid="stImage"] img{border-radius:12px;animation:ft-glow 3.2s ease-in-out infinite}
 section[data-testid="stSidebar"] [data-testid="stImage"]{pointer-events:none}
 section[data-testid="stSidebar"] [data-testid="stElementToolbar"],section[data-testid="stSidebar"] [data-testid="stImage"] button,section[data-testid="stSidebar"] [data-testid="StyledFullScreenButton"],section[data-testid="stSidebar"] button[title="View fullscreen"]{display:none!important}
@@ -148,6 +148,7 @@ section[data-testid="stSidebar"] [data-testid="stSliderTickBarMin"],section[data
 /* ============ boutons et champs (clair et sombre) ============ */
 .stButton>button,.stDownloadButton>button{border-radius:12px;font-weight:600;transition:all .18s var(--ease)}
 .stButton>button[kind="primary"],.stDownloadButton>button[kind="primary"]{background:var(--btn);border-color:var(--btn);color:#fff}
+.stButton>button[kind="primary"] *,.stDownloadButton>button[kind="primary"] *{color:#fff!important;font-weight:600}
 .stButton>button[kind="primary"]:hover,.stDownloadButton>button[kind="primary"]:hover{background:var(--btn-h);border-color:var(--btn-h);transform:translateY(-1px);box-shadow:0 10px 20px -12px var(--btn)}
 .stButton>button[kind="secondary"],[data-testid="stPopover"]>button{background:var(--card);border:1px solid var(--border);color:var(--text)}
 .stButton>button[kind="secondary"]:hover,[data-testid="stPopover"]>button:hover{background:var(--soft);border-color:var(--accent);color:var(--text)}
@@ -156,6 +157,8 @@ section[data-testid="stSidebar"] [data-testid="stSliderTickBarMin"],section[data
 [data-testid="stFileUploaderDropzone"] *{color:var(--text)}
 [data-testid="stExpander"]{border-radius:14px;border-color:var(--border)}
 [data-testid="stMain"] [data-testid="stExpander"]{background:var(--card)}
+[data-testid="stVerticalBlockBorderWrapper"]{border-color:var(--border)!important;border-radius:14px}
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]{background:var(--card)}
 [data-testid="stAlert"]{border-radius:12px}
 :root[data-theme="dark"] [data-testid="stAlert"]{background:var(--panel);color:var(--text)}
 :root[data-theme="dark"] [data-testid="stAlert"] *{color:var(--text)}
@@ -190,8 +193,6 @@ def describe_state(results, identities=None):
         return "alert", "Photo ou écran détecté : présence refusée."
     if primary.liveness == "blurry":
         return "warn", "Image floue : approchez-vous ou améliorez la lumière."
-    if primary.liveness == "verifying":
-        return "warn", "Vérification de l'identité en cours : restez face à la caméra."
     if not primary.known:
         return "warn", f"Visage inconnu (meilleure similarité {primary.score:.2f})."
     name = display_name(primary.name, identities)

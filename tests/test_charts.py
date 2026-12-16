@@ -93,3 +93,13 @@ def test_identities_roundtrip_with_accents(tmp_path):
     from src.identities import load_identities
     path = analytics.save_identities(tmp_path / "data" / "identites.csv", {"id_02": "Asma", "ID_01": "Hélène", "ID_03": "  "})
     assert load_identities(path) == {"ID_02": "Asma", "ID_01": "Hélène"}    # nom vide ignoré, identifiant en majuscules
+
+
+def test_arrivals_by_person_chart_shows_present_and_absent_even_with_one_arrival():
+    rows = [("Asma", 48.0, "11:50:34"), ("Hafsa", None, ""), ("Safae", None, "")]
+    spec = charts.arrivals_by_person_chart(rows).to_dict()
+    assert spec["layer"]
+    only_absent = charts.arrivals_by_person_chart([("Hafsa", None, "")]).to_dict()
+    assert only_absent["layer"]
+    long = charts.arrivals_by_person_chart([("Asma", 600.0, "12:00:00")]).to_dict()
+    assert "Minutes" in str(long)
