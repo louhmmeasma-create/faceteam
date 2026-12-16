@@ -1,0 +1,25 @@
+# Réglages de l'interface Streamlit (lancée avec : python -m streamlit run src/ui/streamlit_app.py)
+# Thème clair par défaut ; le mode sombre est géré par le bouton soleil/lune (variables CSS dans dashboard.py).
+[theme]
+base = "light"
+primaryColor = "#7556A8"
+backgroundColor = "#F7F6FA"
+secondaryBackgroundColor = "#F1EEF8"
+textColor = "#202238"
+baseRadius = "large"
+borderColor = "#E7E4ED"
+
+[theme.sidebar]
+backgroundColor = "#11152E"
+secondaryBackgroundColor = "#1B2042"
+textColor = "#F5F3FA"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+runOnSave = false
+fileWatcherType = "none"

@@ -3,10 +3,11 @@
 Usage :
     python -m src.recognition.train           # d'abord, construire la base
     python -m src.evaluation.evaluate
-    python -m src.evaluation.evaluate --threshold 0.45 --top-k 3
+    python -m src.evaluation.evaluate --threshold 0.45
 
-Le recognizer est construit avec les photos "train" uniquement ; on mesure ensuite
-ses décisions sur les photos "test" (et sur data/raw/unknown/ s'il existe).
+Le recognizer est construit avec les photos "train" (inscription) uniquement, sous forme
+d'un embedding moyen par identifiant ; on mesure ensuite ses décisions sur les photos
+"test" (et sur data/raw/unknown/ s'il existe).
 
 Vocabulaire :
     FAR = taux d'inconnus acceptés à tort (faux positifs, le plus grave en sécurité)
@@ -87,14 +88,14 @@ def threshold_for_far(far, thresholds, target=0.01):
 # ----------------------------------------------------------------------------
 # Évaluation complète
 # ----------------------------------------------------------------------------
-def evaluate(store, threshold=config.MATCH_THRESHOLD, top_k=config.TOP_K):
+def evaluate(store, threshold=config.MATCH_THRESHOLD):
     train = store.subset(splits=("train",), include_unknown=False)
     test = store.subset(splits=("test",), include_unknown=True)
     if len(train) == 0 or len(test) == 0:
-        raise ValueError("Il faut des photos 'train' et 'test' : ajoute des photos "
-                         "(minimum 5 par personne pour qu'un jeu de test soit créé).")
+        raise ValueError("Il faut des photos 'train' (inscription) et 'test' : ajoute des photos "
+                         f"dans data/raw/<ID>/{config.ENROLL_DIRNAME}/ et data/raw/<ID>/{config.TEST_DIRNAME}/.")
 
-    recognizer = FaceRecognizer(train.names, train.embeddings, threshold=threshold, top_k=top_k)
+    recognizer = FaceRecognizer(train.names, train.embeddings, threshold=threshold)
     members = train.people()
     labels = members + [config.UNKNOWN_LABEL]
 
@@ -133,7 +134,6 @@ def evaluate(store, threshold=config.MATCH_THRESHOLD, top_k=config.TOP_K):
         "impostor_source": "photos du dossier unknown" if impostor_unknown
                            else "autres membres (pas de dossier unknown)",
         "threshold": float(threshold),
-        "top_k": int(top_k),
         "thresholds": thresholds, "far": far, "frr": frr,
         "eer": eer, "eer_threshold": eer_threshold, "safe_threshold": safe_threshold,
         "safe_threshold_frr": (float(frr[int(np.argmin(np.abs(thresholds - safe_threshold)))])
@@ -146,7 +146,7 @@ def format_report(result):
     labels = result["labels"]
     lines = [
         "=== Évaluation FaceTeam ===",
-        f"Seuil de décision : {result['threshold']:.2f} (similarité cosinus), top_k = {result['top_k']}",
+        f"Seuil de décision : {result['threshold']:.2f} (similarité cosinus avec l'embedding moyen)",
         f"Photos de test : {result['n_test']} (dont {result['n_unknown_test']} inconnus)",
         f"Précision globale : {result['accuracy']:.1%}",
         "",
@@ -178,13 +178,12 @@ def main():
     parser = argparse.ArgumentParser(description="Évalue le système sur les photos de test.")
     parser.add_argument("--db", type=Path, default=config.DB_PATH)
     parser.add_argument("--threshold", type=float, default=config.MATCH_THRESHOLD)
-    parser.add_argument("--top-k", type=int, default=config.TOP_K)
     parser.add_argument("--out-dir", type=Path, default=config.FIGURES_DIR)
     args = parser.parse_args()
 
     store = EmbeddingStore.load_or_exit(args.db)
     try:
-        result = evaluate(store, args.threshold, args.top_k)
+        result = evaluate(store, args.threshold)
     except ValueError as exc:
         raise SystemExit(str(exc))
 

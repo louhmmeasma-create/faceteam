@@ -1,5 +1,4 @@
-"""Fonctions utilitaires partagées (lecture d'images, découpage train/test)."""
-import random
+"""Fonctions utilitaires partagées (lecture d'images, dossiers inscription/test)."""
 from pathlib import Path
 
 import cv2
@@ -14,6 +13,19 @@ def list_images(folder):
     if not folder.is_dir():
         return []
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in config.IMAGE_EXTENSIONS)
+
+
+def list_enroll_test(person_dir):
+    """Retourne (photos_inscription, photos_test) d'un identifiant.
+
+    Attend data/raw/<ID>/inscription/ et data/raw/<ID>/test/ ; un dossier absent
+    donne une liste vide.
+    """
+    person_dir = Path(person_dir)
+    return (
+        list_images(person_dir / config.ENROLL_DIRNAME),
+        list_images(person_dir / config.TEST_DIRNAME),
+    )
 
 
 def read_image(path):
@@ -56,17 +68,3 @@ def face_sharpness(image_bgr, box):
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     gray = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
-
-
-def split_files(files, test_ratio=config.TEST_RATIO, seed=config.SPLIT_SEED, min_for_test=5):
-    """Sépare une liste de fichiers en (train, test) de façon reproductible.
-
-    Avec moins de `min_for_test` fichiers, tout part en entraînement (pas de test).
-    """
-    files = sorted(files)
-    if len(files) < min_for_test or test_ratio <= 0:
-        return files, []
-    shuffled = files[:]
-    random.Random(seed).shuffle(shuffled)
-    n_test = max(1, int(round(len(files) * test_ratio)))
-    return sorted(shuffled[n_test:]), sorted(shuffled[:n_test])

@@ -17,9 +17,10 @@ from src import config
 from src.antispoofing.liveness import LivenessChecker
 from src.pipeline import FacePipeline
 from src.recognition.recognizer import FaceRecognizer
+from src.identities import display_name, load_identities
 from src.recognition.store import EmbeddingStore
 from src.ui.attendance import AttendanceLog
-from src.ui.drawing import GREEN, annotate
+from src.ui.drawing import GREEN, annotate, ascii_text
 
 WINDOW_NAME = "FaceTeam - q pour quitter"
 
@@ -29,7 +30,6 @@ def main():
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--db", type=Path, default=config.DB_PATH)
     parser.add_argument("--threshold", type=float, default=config.MATCH_THRESHOLD)
-    parser.add_argument("--top-k", type=int, default=config.TOP_K)
     parser.add_argument("--skip", type=int, default=2, help="analyse 1 image sur N (défaut 2)")
     parser.add_argument("--no-liveness", action="store_true")
     parser.add_argument("--no-log", action="store_true", help="n'écrit pas le journal de présence")
@@ -37,7 +37,8 @@ def main():
     args = parser.parse_args()
 
     store = EmbeddingStore.load_or_exit(args.db)
-    recognizer = FaceRecognizer.from_store(store, threshold=args.threshold, top_k=args.top_k)
+    recognizer = FaceRecognizer.from_store(store, threshold=args.threshold)
+    identities = load_identities()   # data/identites.csv (local) ; vide -> on affiche les identifiants
     print(f"Base chargée : {len(recognizer.names)} visages, personnes : {', '.join(store.people())}")
 
     liveness = None if args.no_liveness else LivenessChecker()
@@ -64,9 +65,9 @@ def main():
                             print(f"Présence enregistrée : {result.name}")
             frame_index += 1
 
-            annotate(frame, results, debug=args.debug)
+            annotate(frame, results, debug=args.debug, identities=identities)
             if log is not None and log.today():
-                present = ", ".join(name.capitalize() for name in log.today())
+                present = ", ".join(ascii_text(display_name(name, identities)) for name in log.today())
                 cv2.putText(frame, f"Presents : {present}", (10, 24),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREEN, 2, cv2.LINE_AA)
 
